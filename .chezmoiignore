@@ -20,6 +20,7 @@ reminder-update-claude-ai.sh
 .local/bin/claude-creds
 .local/bin/ccs
 omp-plugins.sh
+agy-plugins.sh
 {{ else }}
 # Windows-only targets — skip on Linux/WSL.
 OneDrive

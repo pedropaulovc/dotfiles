@@ -165,9 +165,7 @@ chezmoi's manifest-based plugin sync.
 `.chezmoitemplates/omp-plugins.yml` drives both the OMP and the Antigravity
 CLI (`agy`) plugin syncs. `agy` cannot read the Claude-format
 `marketplace.json`, so its sync installs each plugin from
-`<marketplace>/tree/main/plugins/<name>`, skipping `agy.exclude`. The agy
-sync is Windows-only: Codjiflo reviews run WSL `agy --sandbox`, which has no
-`/usr/bin/sh`, so plugin hooks there break its shell commands.
+`<marketplace>/tree/main/plugins/<name>`, skipping `agy.exclude`.
 
 `yoh` and `pyoh` route Haiku 5.5 directly through Anthropic
 (`anthropic/claude-haiku-5-5`) with xhigh thinking. The Fable (`yof`/`pyof`)

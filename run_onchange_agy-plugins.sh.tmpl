@@ -1,0 +1,23 @@
+{{- $manifest := includeTemplate "omp-plugins.yml" . | fromYaml -}}
+{{- $repo := trimSuffix "/" $manifest.marketplace.source -}}
+{{- if not (regexMatch "^https?://" $repo) -}}
+{{- $repo = printf "https://github.com/%s" $repo -}}
+{{- end -}}
+{{- if ne .platform "windows" -}}
+#!/bin/sh
+set -eu
+set -x
+
+if ! command -v agy >/dev/null 2>&1; then
+  printf '%s\n' 'agy is required to synchronize the plugin manifest.' >&2
+  exit 1
+fi
+
+# agy cannot read the Claude-format marketplace.json, so install each plugin
+# from its folder on the marketplace's main branch.
+{{- range $plugin := $manifest.plugins }}
+{{- if not (has $plugin $manifest.agy.exclude) }}
+agy plugin install {{ printf "%s/tree/main/plugins/%s" $repo (splitList "@" $plugin | first) | toJson }}
+{{- end }}
+{{- end }}
+{{- end }}
