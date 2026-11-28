@@ -27,6 +27,7 @@ OneDrive
 open-swsettings.ps1
 reminder-update-claude-ai.ps1
 omp-plugins.ps1
+agy-plugins.ps1
 .local/bin/claude-creds.cmd
 .local/bin/ccs.cmd
 {{ end }}

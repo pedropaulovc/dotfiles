@@ -78,17 +78,17 @@ run_success_case \
   'Configured Marketplaces:
 
   agent-plugins  https://github.com/pedropaulovc/agent-plugins' \
-  '0:1:7'
+  '0:1:8'
 run_success_case \
   shorthand \
   'Configured Marketplaces:
 
   agent-plugins  pedropaulovc/agent-plugins' \
-  '0:1:7'
+  '0:1:8'
 run_success_case \
   missing \
   'Configured Marketplaces:' \
-  '1:1:7'
+  '1:1:8'
 
 if ! awk '$1 == "add" && $2 == "pedropaulovc/agent-plugins" { found = 1 } END { exit !found }' "$call_log"; then
   printf 'Missing marketplace case did not add the manifest source.\n' >&2
