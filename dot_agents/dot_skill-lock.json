@@ -35,21 +35,21 @@
       "source": "vectorize-io/hindsight",
       "sourceType": "github",
       "sourceUrl": "https://github.com/vectorize-io/hindsight.git",
-      "ref": "9f471cdb99b5de4a87cc279b39eb97ec4d4545a9",
+      "ref": "c828c7e41527d0c4916cac0ba2b56334fed4a79d",
       "skillPath": "skills/hindsight-self-hosted/SKILL.md",
       "skillFolderHash": "38a67f1634dc12aa545d1cd0ac1e0f83c1c828d7",
       "installedAt": "2026-09-01T07:31:11.821Z",
-      "updatedAt": "2026-11-27T03:26:19.796Z"
+      "updatedAt": "2026-11-30T03:29:12.678Z"
     },
     "e-code-review": {
       "source": "jl-cmd/claude-dev-env",
       "sourceType": "github",
       "sourceUrl": "https://github.com/jl-cmd/claude-dev-env.git",
-      "ref": "0f63d4a6b5fb667e170ea3441ae03f46c654ca13",
+      "ref": "ddfa4d8e75fd0ebb2ec5fd9100b5ad03fa88d190",
       "skillPath": "packages/claude-dev-env/.agents/skills/e-code-review/SKILL.md",
       "skillFolderHash": "017171a08f13710496f7c396fc703824433e9be7",
       "installedAt": "2026-09-27T02:54:45.928Z",
-      "updatedAt": "2026-11-27T03:26:19.796Z"
+      "updatedAt": "2026-11-30T03:29:12.678Z"
     },
     "scrapfly-agent-rules": {
       "source": "scrapfly/skills",
