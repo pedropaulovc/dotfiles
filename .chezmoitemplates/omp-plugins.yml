@@ -8,6 +8,7 @@ plugins:
   - cloudflare-temp-accounts@agent-plugins
   - developing-solidworks@agent-plugins
   - mediocrity-detector@agent-plugins
+  - omp-ask-image-guard@agent-plugins
   - omp-persist-system-prompt@agent-plugins
   - playwright-cli-headed@agent-plugins
   - unrelated-issue-detector@agent-plugins
@@ -16,4 +17,5 @@ plugins:
 agy:
   # OMP-only plugins with no Antigravity CLI equivalent.
   exclude:
+    - omp-ask-image-guard@agent-plugins
     - omp-persist-system-prompt@agent-plugins
