@@ -138,17 +138,17 @@ try {
         url `
         "Configured Marketplaces:`n`n  agent-plugins  https://github.com/pedropaulovc/agent-plugins" `
         success `
-        "0:1:8"
+        "0:1:9"
     Invoke-HookCase `
         shorthand `
         "Configured Marketplaces:`n`n  agent-plugins  pedropaulovc/agent-plugins" `
         success `
-        "0:1:8"
+        "0:1:9"
     Invoke-HookCase `
         missing `
         "Configured Marketplaces:" `
         success `
-        "1:1:8"
+        "1:1:9"
     Invoke-HookCase `
         refresh-failure `
         "Configured Marketplaces:`n`n  agent-plugins  https://github.com/pedropaulovc/agent-plugins" `
