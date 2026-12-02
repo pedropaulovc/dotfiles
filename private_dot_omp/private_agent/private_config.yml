@@ -86,33 +86,6 @@ hindsight:
 isolation:
   backend: auto
 hideThinkingBlock: false
-retry:
-  fallbackChains:
-    web:
-      - web/perplexity
-      - google/gemini-2.5-flash
-      - anthropic/claude-haiku-5-5
-      - xai/grok-4.5
-      - web/zai
-      - web/exa
-      - web/tinyfish
-      - web/jina
-      - web/kagi
-      - web/tavily
-      - web/brave
-      - web/kimi
-      - web/parallel
-      - web/synthetic
-      - web/searxng
-      - web/startpage
-      - web/duckduckgo
-      - web/ecosia
-      - web/google
-      - web/mojeek
-      - web/public
-      - google-antigravity/gemini-2.5-flash
-      - xai-oauth/grok-4.5
-      - web/ollama
 update:
   auto: true
 claudeResets:
