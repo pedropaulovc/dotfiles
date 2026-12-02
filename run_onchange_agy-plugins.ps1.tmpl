@@ -1,4 +1,5 @@
 {{- $manifest := includeTemplate "omp-plugins.yml" . | fromYaml -}}
+{{- $skillsLock := include "dot_agents/dot_skill-lock.json" -}}
 {{- $repo := trimSuffix "/" $manifest.marketplace.source -}}
 {{- if not (regexMatch "^https?://" $repo) -}}
 {{- $repo = printf "https://github.com/%s" $repo -}}
@@ -7,24 +8,48 @@
 $ErrorActionPreference = "Stop"
 Set-PSDebug -Trace 1
 
+# Re-runs whenever the plugin manifest or managed agent skills lock changes.
+# skills-lock checksum: {{ $skillsLock | sha256sum }}
+
 if (-not (Get-Command agy -ErrorAction SilentlyContinue)) {
     throw "agy is required to synchronize the plugin manifest."
 }
 
-# agy cannot read the Claude-format marketplace.json, so install each plugin
-# from its folder on the marketplace's main branch.
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    throw "git is required to synchronize the plugin manifest."
+}
+
+# agy cannot read the Claude-format marketplace.json, so clone the marketplace
+# once and install each plugin from its folder on main.
+$repoUrl = {{ $repo | toJson }}
 $plugins = @(
 {{- range $plugin := $manifest.plugins }}
 {{- if not (has $plugin $manifest.agy.exclude) }}
-    {{ printf "%s/tree/main/plugins/%s" $repo (splitList "@" $plugin | first) | toJson }}
+    {{ (splitList "@" $plugin | first) | toJson }}
 {{- end }}
 {{- end }}
 )
 
-foreach ($plugin in $plugins) {
-    & agy plugin install $plugin
+if ($plugins.Count -eq 0) {
+    return
+}
+
+$repoDir = Join-Path ([System.IO.Path]::GetTempPath()) ("agy-plugins-" + [System.Guid]::NewGuid().ToString("N"))
+try {
+    & git clone --depth=1 --branch main -- $repoUrl $repoDir
     if ($LASTEXITCODE -ne 0) {
-        throw "agy could not install or upgrade plugin $plugin."
+        throw "git could not clone $repoUrl."
     }
+
+    foreach ($plugin in $plugins) {
+        $pluginDir = Join-Path (Join-Path $repoDir "plugins") $plugin
+        & agy plugin install $pluginDir
+        if ($LASTEXITCODE -ne 0) {
+            throw "agy could not install or upgrade plugin $plugin."
+        }
+    }
+}
+finally {
+    Remove-Item -LiteralPath $repoDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 {{- end }}

@@ -4,7 +4,7 @@
 # $PROFILE already accounts for OneDrive-redirected Documents, non-redirected
 # Documents, locale-specific folder names, etc.
 # Re-runs only when the profile content changes (hash below pins the re-run):
-# 6c6e765657d221f8f76bbf04ef52197f2a1422fe3a663d5c17da6ea72fe1a4c3
+# 2800c34b3941d4e0fa10e8942c272e3f6bb1e5e66578c789d56c65f98a9f0c7b
 $profileDir = Split-Path $PROFILE.CurrentUserCurrentHost -Parent
 if (-not (Test-Path $profileDir)) {
     New-Item -ItemType Directory -Path $profileDir -Force | Out-Null

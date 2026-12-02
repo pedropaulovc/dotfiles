@@ -111,6 +111,32 @@ function global:Invoke-OmpPluginUpgrade {
     }
 }
 
+function global:Invoke-AgyPluginUpgrade {
+    $sourcePath = (& chezmoi source-path | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($sourcePath)) {
+        throw "chezmoi could not resolve its source path."
+    }
+
+    $templatePath = Join-Path $sourcePath "run_onchange_agy-plugins.ps1.tmpl"
+    $rendered = (& chezmoi execute-template --file $templatePath | Out-String)
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($rendered)) {
+        throw "chezmoi could not render the Antigravity plugin sync hook."
+    }
+
+    $tempScript = Join-Path ([System.IO.Path]::GetTempPath()) ("agy-plugin-upgrade-" + [System.Guid]::NewGuid().ToString("N") + ".ps1")
+    $powerShell = (Get-Process -Id $PID).Path
+    try {
+        Set-Content -LiteralPath $tempScript -Value $rendered -Encoding utf8
+        & $powerShell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $tempScript
+        if ($LASTEXITCODE -ne 0) {
+            throw "Antigravity plugin upgrade failed (exit code $LASTEXITCODE)."
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $tempScript -Force -ErrorAction SilentlyContinue
+    }
+}
+
 function global:Invoke-Pyu {
     $ErrorActionPreference = 'Stop'
     & chezmoi update
@@ -128,6 +154,7 @@ function global:Invoke-Pyu {
     }
 
     Invoke-OmpPluginUpgrade
+    Invoke-AgyPluginUpgrade
 }
 
 function global:Invoke-YoloOmpFable { Invoke-YoloOmp       --model anthropic/claude-fable-5-2:medium --thinking medium --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-5:medium --plan anthropic/claude-fable-5-2:xhigh @args }
@@ -346,6 +373,7 @@ Set-Alias -Scope Global -Name ycoc -Value Invoke-YoloClaudeOpusContinue
 Set-Alias -Scope Global -Name ycsc -Value Invoke-YoloClaudeSonnetContinue
 Set-Alias -Scope Global -Name yo -Value Invoke-YoloOmp
 Set-Alias -Scope Global -Name omp-plugin-upgrade -Value Invoke-OmpPluginUpgrade
+Set-Alias -Scope Global -Name agy-plugin-upgrade -Value Invoke-AgyPluginUpgrade
 Set-Alias -Scope Global -Name pyu -Value Invoke-Pyu
 Set-Alias -Scope Global -Name ya -Value Invoke-YoloAgyNeon
 Set-Alias -Scope Global -Name yan -Value Invoke-YoloAgyNeon

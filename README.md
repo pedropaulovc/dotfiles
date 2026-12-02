@@ -158,14 +158,16 @@ chezmoi re-add              # pull local edits back into the source
 ```
 
 `pyu` runs `chezmoi update`, reloads the current shell profile (`~/.bashrc`
-or `$PROFILE`), updates the pinned OMP dogfood binary, then upgrades every
-installed OMP marketplace plugin. The plugin upgrade is separate from
-chezmoi's manifest-based plugin sync.
+or `$PROFILE`), updates the pinned OMP dogfood binary, upgrades every
+installed OMP marketplace plugin (`omp-plugin-upgrade`), and refreshes the
+managed Antigravity CLI plugins (`agy-plugin-upgrade`).
 
 `.chezmoitemplates/omp-plugins.yml` drives both the OMP and the Antigravity
 CLI (`agy`) plugin syncs. `agy` cannot read the Claude-format
-`marketplace.json`, so its sync installs each plugin from
-`<marketplace>/tree/main/plugins/<name>`, skipping `agy.exclude`.
+`marketplace.json`, so its sync clones the marketplace repo's `main` branch
+once and installs each plugin from `plugins/<name>`, skipping `agy.exclude`.
+`run_onchange_agy-plugins` also hashes `dot_agents/dot_skill-lock.json` so
+`agy` plugins refresh automatically whenever managed agent skills update.
 
 `yoh` and `pyoh` route Haiku 5.5 directly through Anthropic
 (`anthropic/claude-haiku-5-5`) with xhigh thinking. The Fable (`yof`/`pyof`)

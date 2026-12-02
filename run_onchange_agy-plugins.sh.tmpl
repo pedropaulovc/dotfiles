@@ -1,4 +1,5 @@
 {{- $manifest := includeTemplate "omp-plugins.yml" . | fromYaml -}}
+{{- $skillsLock := include "dot_agents/dot_skill-lock.json" -}}
 {{- $repo := trimSuffix "/" $manifest.marketplace.source -}}
 {{- if not (regexMatch "^https?://" $repo) -}}
 {{- $repo = printf "https://github.com/%s" $repo -}}
@@ -8,16 +9,29 @@
 set -eu
 set -x
 
+# Re-runs whenever the plugin manifest or managed agent skills lock changes.
+# skills-lock checksum: {{ $skillsLock | sha256sum }}
+
 if ! command -v agy >/dev/null 2>&1; then
   printf '%s\n' 'agy is required to synchronize the plugin manifest.' >&2
   exit 1
 fi
 
-# agy cannot read the Claude-format marketplace.json, so install each plugin
-# from its folder on the marketplace's main branch.
+if ! command -v git >/dev/null 2>&1; then
+  printf '%s\n' 'git is required to synchronize the plugin manifest.' >&2
+  exit 1
+fi
+
+# agy cannot read the Claude-format marketplace.json, so clone the marketplace
+# once and install each plugin from its folder on main.
+repo_url={{ $repo | toJson }}
+repo_dir="$(mktemp -d)"
+trap 'rm -rf "$repo_dir"' EXIT HUP INT TERM
+
+git clone --depth=1 --branch main -- "$repo_url" "$repo_dir"
 {{- range $plugin := $manifest.plugins }}
 {{- if not (has $plugin $manifest.agy.exclude) }}
-agy plugin install {{ printf "%s/tree/main/plugins/%s" $repo (splitList "@" $plugin | first) | toJson }}
+agy plugin install "$repo_dir/plugins/"{{ (splitList "@" $plugin | first) | toJson }}
 {{- end }}
 {{- end }}
 {{- end }}

@@ -98,6 +98,10 @@ omp-plugin-upgrade() {
     printf '%s\n' plugin-upgrade >>"$PYU_CALL_LOG"
     [ "${FAIL_PLUGIN:-0}" -eq 0 ] || return 19
 }
+agy-plugin-upgrade() {
+    printf '%s\n' agy-plugin-upgrade >>"$PYU_CALL_LOG"
+    [ "${FAIL_AGY_PLUGIN:-0}" -eq 0 ] || return 20
+}
 [ "${FAIL_RELOAD:-0}" -eq 0 ]
 BASHRC
 chezmoi() {
@@ -109,7 +113,8 @@ pyu
 expected_pyu_calls='chezmoi update
 reload
 pyo update
-plugin-upgrade'
+plugin-upgrade
+agy-plugin-upgrade'
 [ "$(cat "$PYU_CALL_LOG")" = "$expected_pyu_calls" ]
 : >"$PYU_CALL_LOG"
 if FAIL_CHEZMOI=1 pyu; then
@@ -143,11 +148,80 @@ if FAIL_PLUGIN=1 pyu; then
 else
     [ "$?" -eq 19 ]
 fi
+[ "$(cat "$PYU_CALL_LOG")" = 'chezmoi update
+reload
+pyo update
+plugin-upgrade' ]
+: >"$PYU_CALL_LOG"
+if FAIL_AGY_PLUGIN=1 pyu; then
+    printf 'pyu hid agy plugin upgrade failure.\n' >&2
+    exit 1
+else
+    [ "$?" -eq 20 ]
+fi
 [ "$(cat "$PYU_CALL_LOG")" = "$expected_pyu_calls" ]
+
+set +u
+. "$REPO_DIR/dot_bashrc"
+set -u
+AGY_UPGRADE_LOG="$HOME/agy-upgrade-calls"
+export AGY_UPGRADE_LOG
+chezmoi() {
+    printf 'chezmoi %s\n' "$*" >>"$AGY_UPGRADE_LOG"
+    case "$1" in
+        source-path)
+            [ "${FAIL_SOURCE:-0}" -eq 0 ] || return 31
+            printf '%s\n' '/mock/chezmoi'
+            ;;
+        execute-template)
+            [ "${FAIL_TEMPLATE:-0}" -eq 0 ] || return 32
+            if [ "${FAIL_SCRIPT:-0}" -eq 1 ]; then
+                printf '%s\n' 'printf "%s\n" ran-agy-hook >>"$AGY_UPGRADE_LOG"; exit 33'
+            else
+                printf '%s\n' 'printf "%s\n" ran-agy-hook >>"$AGY_UPGRADE_LOG"'
+            fi
+            ;;
+        *)
+            return 99
+            ;;
+    esac
+}
+: >"$AGY_UPGRADE_LOG"
+agy-plugin-upgrade
+expected_agy_upgrade_calls='chezmoi source-path
+chezmoi execute-template --file /mock/chezmoi/run_onchange_agy-plugins.sh.tmpl
+ran-agy-hook'
+[ "$(cat "$AGY_UPGRADE_LOG")" = "$expected_agy_upgrade_calls" ]
+: >"$AGY_UPGRADE_LOG"
+if FAIL_SOURCE=1 agy-plugin-upgrade; then
+    printf 'agy-plugin-upgrade continued after source-path failure.\n' >&2
+    exit 1
+else
+    [ "$?" -eq 31 ]
+fi
+[ "$(cat "$AGY_UPGRADE_LOG")" = 'chezmoi source-path' ]
+: >"$AGY_UPGRADE_LOG"
+if FAIL_TEMPLATE=1 agy-plugin-upgrade; then
+    printf 'agy-plugin-upgrade continued after template failure.\n' >&2
+    exit 1
+else
+    [ "$?" -eq 32 ]
+fi
+[ "$(cat "$AGY_UPGRADE_LOG")" = 'chezmoi source-path
+chezmoi execute-template --file /mock/chezmoi/run_onchange_agy-plugins.sh.tmpl' ]
+: >"$AGY_UPGRADE_LOG"
+if FAIL_SCRIPT=1 agy-plugin-upgrade; then
+    printf 'agy-plugin-upgrade hid rendered hook failure.\n' >&2
+    exit 1
+else
+    [ "$?" -eq 33 ]
+fi
+[ "$(cat "$AGY_UPGRADE_LOG")" = "$expected_agy_upgrade_calls" ]
+unset -f chezmoi
 
 
 for shortcut in \
-    omp-plugin-upgrade \
+    omp-plugin-upgrade agy-plugin-upgrade \
     yc-t ycft ycot ycst ygt \
     ya yan yac yah yanc yacc yahc ya-t yant yact yaht \
     yo yof yoh yoo yoc yofc yohc yooc yo-t yoft yoht yoot \

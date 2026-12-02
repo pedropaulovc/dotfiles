@@ -19,6 +19,7 @@ try {
     . ([scriptblock]::Create($profileText))
     @(
         "omp-plugin-upgrade",
+        "agy-plugin-upgrade",
         "yct", "yc-t", "ycft", "ycot", "ycst",
         "ya", "yan", "yac", "yah", "yanc", "yacc", "yahc", "ya-t", "yant", "yact", "yaht",
         "yo", "yof", "yoh", "yoo", "yoc", "yofc", "yohc", "yooc", "yo-t", "yoft", "yoht", "yoot",
@@ -253,6 +254,68 @@ $MyInvocation.MyCommand.Path | Add-Content -LiteralPath $env:PYO_TEST_CALL_LOG
     }
     $env:FAIL_UPGRADE = $oldFailUpgrade
 
+    $agyUpgradeLog = Join-Path $tempDir "agy-upgrade-log"
+    $mockChezmoiSource = Join-Path $tempDir "mock-chezmoi"
+    $mockAgyTemplate = Join-Path $mockChezmoiSource "run_onchange_agy-plugins.ps1.tmpl"
+    $oldAgyUpgradeLog = $env:AGY_UPGRADE_TEST_LOG
+    $oldFailAgyStage = $env:FAIL_AGY_UPGRADE_STAGE
+    try {
+        $env:AGY_UPGRADE_TEST_LOG = $agyUpgradeLog
+        function global:chezmoi {
+            $call = $args -join " "
+            Add-Content -LiteralPath $env:AGY_UPGRADE_TEST_LOG -Value ("chezmoi " + $call)
+            if ($args[0] -eq "source-path") {
+                if ($env:FAIL_AGY_UPGRADE_STAGE -eq "source-path") {
+                    $global:LASTEXITCODE = 31
+                    return
+                }
+                $global:LASTEXITCODE = 0
+                $mockChezmoiSource
+                return
+            }
+            if ($args[0] -eq "execute-template") {
+                if ($env:FAIL_AGY_UPGRADE_STAGE -eq "template") {
+                    $global:LASTEXITCODE = 32
+                    return
+                }
+                $global:LASTEXITCODE = 0
+                if ($env:FAIL_AGY_UPGRADE_STAGE -eq "script") {
+                    'Add-Content -LiteralPath $env:AGY_UPGRADE_TEST_LOG -Value "ran-agy-hook"; exit 33'
+                }
+                else {
+                    'Add-Content -LiteralPath $env:AGY_UPGRADE_TEST_LOG -Value "ran-agy-hook"'
+                }
+                return
+            }
+            throw "Unexpected chezmoi call: $call"
+        }
+
+        foreach ($scenario in @(
+            @{ Fail = ""; Calls = "chezmoi source-path|chezmoi execute-template --file $mockAgyTemplate|ran-agy-hook" },
+            @{ Fail = "source-path"; Calls = "chezmoi source-path" },
+            @{ Fail = "template"; Calls = "chezmoi source-path|chezmoi execute-template --file $mockAgyTemplate" },
+            @{ Fail = "script"; Calls = "chezmoi source-path|chezmoi execute-template --file $mockAgyTemplate|ran-agy-hook" }
+        )) {
+            $env:FAIL_AGY_UPGRADE_STAGE = $scenario.Fail
+            New-Item -ItemType File -Path $agyUpgradeLog -Force | Out-Null
+            Clear-Content -LiteralPath $agyUpgradeLog
+            $failed = $false
+            try { agy-plugin-upgrade } catch { $failed = $true }
+            if ($failed -ne [bool]$scenario.Fail) {
+                throw "agy-plugin-upgrade failure behavior was wrong for stage '$($scenario.Fail)'."
+            }
+            $actualCalls = @(Get-Content -LiteralPath $agyUpgradeLog) -join "|"
+            if ($actualCalls -ne $scenario.Calls) {
+                throw "agy-plugin-upgrade calls were wrong for '$($scenario.Fail)': $actualCalls"
+            }
+        }
+    }
+    finally {
+        if ($null -eq $oldAgyUpgradeLog) { Remove-Item Env:AGY_UPGRADE_TEST_LOG -ErrorAction SilentlyContinue } else { $env:AGY_UPGRADE_TEST_LOG = $oldAgyUpgradeLog }
+        if ($null -eq $oldFailAgyStage) { Remove-Item Env:FAIL_AGY_UPGRADE_STAGE -ErrorAction SilentlyContinue } else { $env:FAIL_AGY_UPGRADE_STAGE = $oldFailAgyStage }
+        Remove-Item Function:chezmoi -ErrorAction SilentlyContinue
+    }
+
     $oldProfile = $PROFILE
     $oldPyuLog = $env:PYU_TEST_CALL_LOG
     $oldPyuFail = $env:FAIL_PYU_STAGE
@@ -279,6 +342,10 @@ Set-Alias -Scope Global -Name pyu-marker -Value Invoke-PyuProfileMarker -Force
             Add-Content -LiteralPath $env:PYU_TEST_CALL_LOG -Value "plugins"
             if ($env:FAIL_PYU_STAGE -eq "plugins") { throw "plugin upgrade failed" }
         }
+        function global:Invoke-AgyPluginUpgrade {
+            Add-Content -LiteralPath $env:PYU_TEST_CALL_LOG -Value "agy-plugins"
+            if ($env:FAIL_PYU_STAGE -eq "agy-plugins") { throw "agy plugin upgrade failed" }
+        }
         function global:Invoke-PyuProfileMarker { "old" }
         Set-Alias -Scope Global -Name pyu-marker -Value Invoke-PyuProfileMarker -Force
         foreach ($scenario in @(
@@ -286,7 +353,8 @@ Set-Alias -Scope Global -Name pyu-marker -Value Invoke-PyuProfileMarker -Force
             @{ Fail = "reload"; Calls = "chezmoi update|reload" },
             @{ Fail = "pyo"; Calls = "chezmoi update|reload|pyo update" },
             @{ Fail = "plugins"; Calls = "chezmoi update|reload|pyo update|plugins" },
-            @{ Fail = ""; Calls = "chezmoi update|reload|pyo update|plugins" }
+            @{ Fail = "agy-plugins"; Calls = "chezmoi update|reload|pyo update|plugins|agy-plugins" },
+            @{ Fail = ""; Calls = "chezmoi update|reload|pyo update|plugins|agy-plugins" }
         )) {
             $env:FAIL_PYU_STAGE = $scenario.Fail
             New-Item -ItemType File -Path $pyuLog -Force | Out-Null

@@ -231,6 +231,19 @@ $targets
 EOF
 }
 
+# Re-run the declarative Antigravity CLI plugin sync from the chezmoi source.
+agy-plugin-upgrade() {
+  local source_dir rendered
+
+  source_dir=$(chezmoi source-path) || return
+  [ -n "$source_dir" ] || return 1
+
+  rendered=$(chezmoi execute-template --file "$source_dir/run_onchange_agy-plugins.sh.tmpl") || return
+  [ -n "$rendered" ] || return 1
+
+  sh -c "$rendered"
+}
+
 unset -f yom yomc yomt pyom pyomc pyomt
 
 yof()  { yo  --model anthropic/claude-fable-5-2:medium --thinking medium --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-5:medium --plan anthropic/claude-fable-5-2:xhigh "$@"; }
@@ -248,7 +261,8 @@ pyu() {
   chezmoi update || return
   . "$HOME/.bashrc" || return
   pyo update || return
-  omp-plugin-upgrade
+  omp-plugin-upgrade || return
+  agy-plugin-upgrade
 }
 pyof() { pyo --model anthropic/claude-fable-5-2:medium --thinking medium --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-5:medium --plan anthropic/claude-fable-5-2:xhigh "$@"; }
 pyoo() { pyo --model anthropic/claude-opus-5-5:medium  --thinking medium --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-5:medium --plan anthropic/claude-fable-5-2:xhigh "$@"; }
