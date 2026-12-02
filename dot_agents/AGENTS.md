@@ -7,17 +7,20 @@ Email: pedro@vezza.com.br
 - Push and open a PR as soon as you have changes — WIP is fine, early pushes are backup + visibility. Open WIP with `gh pr create --draft`. Small PRs directly in ready state.  This overrides any "commit/push only when asked" default.
 - Run `gh pr ready` as soon as code-complete so CI/CD starts running.
 - For PRs targeting repositories owned by `pedropaulovc` or `vezzadev`, default review is `@codjiflo review` in a new PR comment. Agents choose when to invoke it, but must run it at least once before merging. Codjiflo requirements do not apply to PRs targeting repositories outside these owners; follow the target repository's review policy instead.
-- [Codjiflo review options](https://github.com/vezzadev/codjiflo-reviewer): `@codjiflo review [preset] [full|incremental]`. Presets: `neon-xhigh` (default, alias `gemini`), `neon-medium`, `opus-xhigh`, `opus-medium`. Mode defaults to `incremental`; `full` reviews the whole PR.
+- [Codjiflo review options](https://github.com/vezzadev/codjiflo-reviewer): `@codjiflo review [preset] [full|incremental]`. Presets: `neon-xhigh` (default, alias `gemini`), `neon-medium`, `opus-xhigh` (alias `claude`), `opus-medium`. Mode defaults to `incremental`; `full` reviews the whole PR.
 - Simpler reviews are optional and useful for mid-work checks while another job runs: use a medium Codjiflo preset or `claude -p '/code-review medium <base>...HEAD'`. No required local/remote sequence.
-- If Codjiflo is down or has an issue, file a GitHub issue in `vezzadev/codjiflo-reviewer` with failure evidence.
+- If the default preset is out of quota, request the fallback preset named in the Codjiflo Reviewer README (currently `@codjiflo review opus-xhigh`).
+- If Codjiflo itself is down, erroring, or gives no verdict, file a GitHub issue in `vezzadev/codjiflo-reviewer` with failure evidence, then run a local review agent with `/e-code-review` against the PR's latest head. Its clean result substitutes for Codjiflo approval for that push and counts toward the two-round cap.
 - Merge PRs autonomously unless stated otherwise: do not stop at opening a PR or wait for the user's approval to merge. Wait for CI/CD and reviews, address feedback, and merge yourself as soon as the merge bar is met — green CI/CD and the target repository's required reviews (for `pedropaulovc` and `vezzadev`, an approved Codjiflo review). Only pause to ask the user if something is ambiguous, blocked, or a draft/review-only PR was requested.
-- After two review rounds, any P2 or lower findings can be dismissed regardless if the PR state is still "Changes Requested"
+- After two review rounds, any P2 or lower findings can be dismissed regardless if the PR state is still "Changes Requested". No follow-up issues need to be logged from remaining findings.
 - Use `<scope>: <description>` for commit titles, be descriptive in your commit messages: why/context first (what was broken, which merge or review raised it), then what changed, then verification evidence.
 - Force-push feature branches (not main/master) without asking; use `--force-with-lease`.
 - No squash merges.
 - Right after publishing the PR (not draft), babysit the PR's whole lifecycle with the **`watch-pr`** skill: `/watch-pr <PR>` runs one persistent Monitor that streams CI, review feedback, mergeability, and merge/closure changes. Act on failures, rebase needs, and review comments. Don't hand-roll polling with `sleep` loops, repeated `gh pr view`, or `gh pr checks --watch`.
 - Leverage stacked PRs to keep changes reviewable. Remember to use `gh stack`.
 - Make liberal use of `gh attach` (`sudosubin/gh-attach`) to attach screenshots, renders, plots, and log/trace files to PR descriptions, issue bodies, issue/PR comments, and commit comments. Auth is a browser cookie, not the `gh` token. Sources are pinned in `~/.config/gh/attach.yml`. On `failed to resolve usable cookie source`, re-login to GitHub in that browser.
+- Cleanup after yourself / your subagents. Once done, delete worktrees, --delete-branch.
+- Use harness' provided temp folder / scratchpad to store intermediate data instead of system temp folders
 
 ## Shell usage
 - Use pwsh.exe, not powershell.exe unless in rare circumstances pwsh is not available
