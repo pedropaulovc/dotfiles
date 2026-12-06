@@ -65,7 +65,7 @@ Use it in any `.tmpl` file:
 
 ## Scrapfly CLI
 
-`chezmoi apply` installs Scrapfly CLI v0.4.1 to `~/.local/bin/scrapfly` on
+`chezmoi apply` installs Scrapfly CLI v1.0.0 to `~/.local/bin/scrapfly` on
 Linux/WSL (amd64 or arm64), or `%USERPROFILE%\.local\bin\scrapfly.exe` on
 Windows (amd64). Both locations are already on PATH. The paired `run_onchange`
 hooks verify the release archive's SHA256 before extracting and installing it.

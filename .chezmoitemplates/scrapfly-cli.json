@@ -1,17 +1,17 @@
 {
-  "version": "v0.4.1",
+  "version": "v1.0.0",
   "archives": {
     "linux-amd64": {
       "name": "scrapfly-linux-amd64.tar.gz",
-      "sha256": "92e9b3d4282cb6a8e6aa8a274c2efc106ce180d5f6ce431b754e10a86431fe86"
+      "sha256": "bc0ac36b6e41459695b33313335dea8087fc35c468897043d279f77fd4d8e071"
     },
     "linux-arm64": {
       "name": "scrapfly-linux-arm64.tar.gz",
-      "sha256": "34737e88688396dd90f8793d016c630dc7f6910f932d8ed3923275425d0a6c7e"
+      "sha256": "896de00304cc36397b93064787a0635c9ee58154168930967761a1e0627c4cbe"
     },
     "windows-amd64": {
       "name": "scrapfly-windows-amd64.zip",
-      "sha256": "334d391d6a0b70dc5620f64d8bda22a8b749cb20b3df88d2ecbdc61eb6518c07"
+      "sha256": "c76053478c5e8f89e756950b554a4e2c728e3aa8cce512ef228f00a5c4719742"
     }
   }
 }
