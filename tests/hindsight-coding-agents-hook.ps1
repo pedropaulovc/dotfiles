@@ -5,17 +5,17 @@ $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("hindsight-coding-agents
 $binDir = Join-Path $tempDir "bin"
 $sourceDir = Join-Path $tempDir "source"
 $templatesDir = Join-Path $sourceDir ".chezmoitemplates"
+$agentsDir = Join-Path $sourceDir "dot_agents"
 $hookPath = Join-Path $tempDir "hook.ps1"
 $hookUpdatedPath = Join-Path $tempDir "hook-updated.ps1"
 $hookLinuxPath = Join-Path $tempDir "hook-linux.ps1"
 $callLog = Join-Path $tempDir "npx-calls"
-New-Item -ItemType Directory -Path $binDir, $templatesDir -Force | Out-Null
+New-Item -ItemType Directory -Path $binDir, $templatesDir, $agentsDir -Force | Out-Null
 New-Item -ItemType File -Path $callLog -Force | Out-Null
 
 @'
 {
   "package": "@vectorize-io/hindsight-coding-agents",
-  "version": "0.9.1",
   "harness": "antigravity-cli",
   "config": {
     "serverMode": "self-hosted",
@@ -25,6 +25,8 @@ New-Item -ItemType File -Path $callLog -Force | Out-Null
   }
 }
 '@ | Set-Content -LiteralPath (Join-Path $templatesDir "hindsight-coding-agent.json") -Encoding utf8
+'{"version":3,"skills":{"fixture":{"ref":"1111111111111111111111111111111111111111"}}}' |
+    Set-Content -LiteralPath (Join-Path $agentsDir "dot_skill-lock.json") -Encoding utf8
 Copy-Item (Join-Path $repoDir "run_onchange_after_hindsight-coding-agents.ps1.tmpl") $sourceDir
 
 @'
@@ -95,9 +97,8 @@ try {
             --output $hookLinuxPath
         if ($LASTEXITCODE -ne 0) { throw "Could not render Linux guard check." }
 
-        $manifestPath = Join-Path $templatesDir "hindsight-coding-agent.json"
-        (Get-Content -LiteralPath $manifestPath -Raw).Replace('"0.9.1"', '"0.9.2"') |
-            Set-Content -LiteralPath $manifestPath -Encoding utf8
+        '{"version":3,"skills":{"fixture":{"ref":"2222222222222222222222222222222222222222"}}}' |
+            Set-Content -LiteralPath (Join-Path $agentsDir "dot_skill-lock.json") -Encoding utf8
 
         & chezmoi --source $sourceDir execute-template `
             --file (Join-Path $sourceDir "run_onchange_after_hindsight-coding-agents.ps1.tmpl") `
@@ -113,7 +114,7 @@ try {
         throw "Windows hindsight-coding-agents hook rendered non-empty on linux."
     }
     if ((Get-Content -LiteralPath $hookPath -Raw) -eq (Get-Content -LiteralPath $hookUpdatedPath -Raw)) {
-        throw "Rendered Windows hindsight-coding-agents hook did not change when manifest version changed."
+        throw "Rendered Windows hindsight-coding-agents hook did not change when dot_skill-lock.json changed."
     }
 
     $env:FAIL_NPX = "0"
@@ -123,7 +124,7 @@ try {
         throw "Expected success case to succeed: $successOutput"
     }
     $actualCalls = @(Get-Content -LiteralPath $callLog)
-    $expectedCalls = @("--yes @vectorize-io/hindsight-coding-agents@0.9.1 install antigravity-cli")
+    $expectedCalls = @("--yes @vectorize-io/hindsight-coding-agents@latest install antigravity-cli")
     if ($null -ne (Compare-Object -ReferenceObject $expectedCalls -DifferenceObject $actualCalls -SyncWindow 0)) {
         throw "Unexpected npx calls: $($actualCalls -join ', ')"
     }
@@ -135,7 +136,7 @@ try {
         throw "Failed npx invocation unexpectedly succeeded."
     }
 
-    "PowerShell hindsight-coding-agents hook tracks version, invokes npx non-interactively, and propagates failures."
+    "PowerShell hindsight-coding-agents hook tracks dot_skill-lock.json, invokes npx @latest non-interactively, and propagates failures."
 }
 finally {
     [System.Environment]::SetEnvironmentVariable($pathVariable, $oldPath, "Process")

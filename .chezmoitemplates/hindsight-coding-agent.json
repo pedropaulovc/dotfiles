@@ -1,6 +1,5 @@
 {
   "package": "@vectorize-io/hindsight-coding-agents",
-  "version": "0.9.1",
   "harness": "antigravity-cli",
   "config": {
     "serverMode": "self-hosted",

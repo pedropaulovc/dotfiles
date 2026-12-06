@@ -1,10 +1,13 @@
 {{- $manifest := includeTemplate "hindsight-coding-agent.json" . | fromJson -}}
-{{- $packageSpec := printf "%s@%s" $manifest.package $manifest.version -}}
+{{- $skillsLock := include "dot_agents/dot_skill-lock.json" -}}
+{{- $packageSpec := printf "%s@latest" $manifest.package -}}
 {{- if eq .platform "windows" -}}
 $ErrorActionPreference = "Stop"
 Set-PSDebug -Trace 1
 
-# Re-runs whenever the pinned Hindsight coding-agents package or harness changes.
+# Re-runs whenever the Hindsight coding-agents manifest or managed agent skills lock changes.
+# skills-lock checksum: {{ $skillsLock | sha256sum }}
+
 if (-not (Get-Command agy -ErrorAction SilentlyContinue)) {
     throw "agy is required to install Hindsight coding-agents for agy."
 }

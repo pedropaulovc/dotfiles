@@ -121,12 +121,14 @@ The POSIX hook requires `az` and `jq` and enforces mode `600`; the Windows hook
 requires `az` and applies a user-only ACL. Values must fit OMP's single-line
 dotenv parser; the hooks reject values they cannot quote without changing.
 
-`run_onchange_after_hindsight-coding-agents` then installs the pinned
-`@vectorize-io/hindsight-coding-agents` package from
+`run_onchange_after_hindsight-coding-agents` then installs the latest
+`@vectorize-io/hindsight-coding-agents` package configured in
 `.chezmoitemplates/hindsight-coding-agent.json` for `antigravity-cli`, wiring `agy`'s
 hooks (`~/.gemini/config/hooks.json`), MCP server (`~/.gemini/config/mcp_config.json`),
 status line (`~/.gemini/antigravity-cli/settings.json`), and skill
-(`~/.gemini/config/skills/hindsight-coding-agent/SKILL.md`).
+(`~/.gemini/config/skills/hindsight-coding-agent/SKILL.md`). Like
+`run_onchange_agy-plugins`, it hashes `dot_agents/dot_skill-lock.json` so it
+refreshes automatically whenever managed agent skills update.
 
 The hook runs when its source or tracked Hindsight settings change. Adding or
 rotating vault secrets alone does not trigger it. To refresh manually on POSIX,

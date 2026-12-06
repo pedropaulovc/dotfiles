@@ -11,13 +11,12 @@ call_log="$tmp_dir/npx-calls"
 hook="$tmp_dir/hindsight-coding-agents.sh"
 hook_updated="$tmp_dir/hindsight-coding-agents-updated.sh"
 hook_windows="$tmp_dir/hindsight-coding-agents-windows.sh"
-mkdir -p "$fake_bin" "$source_dir/.chezmoitemplates"
+mkdir -p "$fake_bin" "$source_dir/.chezmoitemplates" "$source_dir/dot_agents"
 : >"$call_log"
 
 cat >"$source_dir/.chezmoitemplates/hindsight-coding-agent.json" <<'EOF'
 {
   "package": "@vectorize-io/hindsight-coding-agents",
-  "version": "0.9.1",
   "harness": "antigravity-cli",
   "config": {
     "serverMode": "self-hosted",
@@ -27,6 +26,8 @@ cat >"$source_dir/.chezmoitemplates/hindsight-coding-agent.json" <<'EOF'
   }
 }
 EOF
+printf '%s\n' '{"version":3,"skills":{"fixture":{"ref":"1111111111111111111111111111111111111111"}}}' \
+  >"$source_dir/dot_agents/dot_skill-lock.json"
 cp "$repo_dir/run_onchange_after_hindsight-coding-agents.sh.tmpl" "$source_dir/"
 
 cat >"$fake_bin/agy" <<'EOF'
@@ -56,8 +57,8 @@ chmod +x "$fake_bin/npx"
     --override-data '{"platform":"windows"}' \
     --output "$hook_windows"
 
-  sed 's/"0.9.1"/"0.9.2"/' "$source_dir/.chezmoitemplates/hindsight-coding-agent.json" >"$tmp_dir/manifest-v2.json"
-  mv "$tmp_dir/manifest-v2.json" "$source_dir/.chezmoitemplates/hindsight-coding-agent.json"
+  printf '%s\n' '{"version":3,"skills":{"fixture":{"ref":"2222222222222222222222222222222222222222"}}}' \
+    >"$source_dir/dot_agents/dot_skill-lock.json"
 
   chezmoi --source "$source_dir" execute-template \
     --file "$source_dir/run_onchange_after_hindsight-coding-agents.sh.tmpl" \
@@ -71,7 +72,7 @@ if [ -s "$hook_windows" ]; then
   exit 1
 fi
 if cmp -s "$hook" "$hook_updated"; then
-  printf '%s\n' 'Rendered POSIX hindsight-coding-agents hook did not change when manifest version changed.' >&2
+  printf '%s\n' 'Rendered POSIX hindsight-coding-agents hook did not change when dot_skill-lock.json changed.' >&2
   exit 1
 fi
 
@@ -81,7 +82,7 @@ if ! FAIL_NPX=0 CALL_LOG="$call_log" PATH="$fake_bin:$PATH" sh "$hook" >"$tmp_di
   cat "$tmp_dir/success-output" >&2
   exit 1
 fi
-if [ "$(cat "$call_log")" != '--yes @vectorize-io/hindsight-coding-agents@0.9.1 install antigravity-cli' ]; then
+if [ "$(cat "$call_log")" != '--yes @vectorize-io/hindsight-coding-agents@latest install antigravity-cli' ]; then
   printf 'Unexpected npx call: %s\n' "$(cat "$call_log")" >&2
   exit 1
 fi
@@ -92,4 +93,4 @@ if FAIL_NPX=1 CALL_LOG="$call_log" PATH="$fake_bin:$PATH" sh "$hook" >"$tmp_dir/
   exit 1
 fi
 
-printf '%s\n' 'POSIX hindsight-coding-agents hook tracks version, invokes npx non-interactively, and propagates failures.'
+printf '%s\n' 'POSIX hindsight-coding-agents hook tracks dot_skill-lock.json, invokes npx @latest non-interactively, and propagates failures.'

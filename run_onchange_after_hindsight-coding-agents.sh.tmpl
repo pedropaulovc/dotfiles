@@ -1,11 +1,14 @@
 {{- $manifest := includeTemplate "hindsight-coding-agent.json" . | fromJson -}}
-{{- $packageSpec := printf "%s@%s" $manifest.package $manifest.version -}}
+{{- $skillsLock := include "dot_agents/dot_skill-lock.json" -}}
+{{- $packageSpec := printf "%s@latest" $manifest.package -}}
 {{- if ne .platform "windows" -}}
 #!/bin/sh
 set -eu
 set -x
 
-# Re-runs whenever the pinned Hindsight coding-agents package or harness changes.
+# Re-runs whenever the Hindsight coding-agents manifest or managed agent skills lock changes.
+# skills-lock checksum: {{ $skillsLock | sha256sum }}
+
 for dependency in agy npx; do
   if ! command -v "$dependency" >/dev/null 2>&1; then
     printf '%s is required to install Hindsight coding-agents for agy.\n' "$dependency" >&2
