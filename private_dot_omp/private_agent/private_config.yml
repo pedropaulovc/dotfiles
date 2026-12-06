@@ -48,6 +48,7 @@ task:
     merge: branch
     commits: ai
     enabled: true
+  maxRecursionDepth: 2
 worktree:
   base: ~/src/.omp/wt
 commands:
