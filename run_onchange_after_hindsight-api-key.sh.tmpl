@@ -23,7 +23,10 @@ agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}"
 env_file="$agent_dir/.env"
 hindsight_config="${HINDSIGHT_CONFIG:-$HOME/.hindsight/coding-agent.json}"
 hindsight_dir="$(dirname "$hindsight_config")"
-mkdir -p "$agent_dir" "$hindsight_dir"
+agy_mcp_config="${AGY_MCP_CONFIG:-$HOME/.gemini/config/mcp_config.json}"
+agy_mcp_dir="$(dirname "$agy_mcp_config")"
+exa_mcp_url='https://mcp.exa.ai/mcp?tools=web_search_exa,web_search_advanced_exa'
+mkdir -p "$agent_dir" "$hindsight_dir" "$agy_mcp_dir"
 if [ -e "$env_file" ] && [ ! -f "$env_file" ]; then
   printf 'Expected %s to be a regular file.\n' "$env_file" >&2
   exit 1
@@ -32,10 +35,15 @@ if [ -e "$hindsight_config" ] && [ ! -f "$hindsight_config" ]; then
   printf 'Expected %s to be a regular file.\n' "$hindsight_config" >&2
   exit 1
 fi
+if [ -e "$agy_mcp_config" ] && [ ! -f "$agy_mcp_config" ]; then
+  printf 'Expected %s to be a regular file.\n' "$agy_mcp_config" >&2
+  exit 1
+fi
 
 work_dir="$(mktemp -d "$agent_dir/.env.tmp.XXXXXX")"
 hindsight_tmp=""
-trap 'rm -rf -- "$work_dir" ${hindsight_tmp:+"$hindsight_tmp"}' EXIT HUP INT TERM
+agy_mcp_tmp=""
+trap 'rm -rf -- "$work_dir" ${hindsight_tmp:+"$hindsight_tmp"} ${agy_mcp_tmp:+"$agy_mcp_tmp"}' EXIT HUP INT TERM
 
 # Redirect JSON output to private files; never expand secret values under tracing.
 az webapp config appsettings list \
@@ -69,6 +77,14 @@ while IFS= read -r name; do
     --name "$name" --query value --output json) >"$work_dir/value.json"
   jq --arg key "$key" '{key: $key, value: .}' "$work_dir/value.json" >>"$work_dir/entries.json"
 done <"$work_dir/names"
+
+jq -es '
+  any(.[]; .key == "EXA_API_KEY" and (.value | type == "string" and (gsub("^[ \t\r\n]+|[ \t\r\n]+$"; "") | length) > 0))
+' "$work_dir/entries.json" >/dev/null || {
+  printf '%s\n' 'Key Vault secret EXA-API-KEY is empty or missing.' >&2
+  exit 1
+}
+jq -s 'first(.[] | select(.key == "EXA_API_KEY") | .value)' "$work_dir/entries.json" >"$work_dir/exa-key.json"
 
 # OMP does not decode backslash escapes or multiline dotenv values. Select a
 # literal quote delimiter, or use an unquoted value when that is lossless.
@@ -118,9 +134,29 @@ jq --slurpfile managed "$work_dir/managed.json" --slurpfile token "$work_dir/tok
   "$existing_hindsight_config" >"$hindsight_tmp"
 chmod 600 "$hindsight_tmp"
 
+if [ -f "$agy_mcp_config" ]; then
+  jq -e 'type == "object" and ((has("mcpServers") | not) or (.mcpServers | type == "object"))' \
+    "$agy_mcp_config" >/dev/null || {
+    printf 'Expected %s to contain a JSON object with an object mcpServers field.\n' "$agy_mcp_config" >&2
+    exit 1
+  }
+  existing_agy_mcp_config="$agy_mcp_config"
+else
+  printf '{}\n' >"$work_dir/empty-mcp.json"
+  existing_agy_mcp_config="$work_dir/empty-mcp.json"
+fi
+
+agy_mcp_tmp="$(mktemp "$agy_mcp_dir/.mcp_config.json.tmp.XXXXXX")"
+jq --arg url "$exa_mcp_url" --slurpfile exa_key "$work_dir/exa-key.json" \
+  '.mcpServers = ((.mcpServers // {}) + {exa: {serverUrl: $url, headers: {"x-api-key": $exa_key[0]}}})' \
+  "$existing_agy_mcp_config" >"$agy_mcp_tmp"
+chmod 600 "$agy_mcp_tmp"
+
 mv -f -- "$work_dir/merged" "$env_file"
 mv -f -- "$hindsight_tmp" "$hindsight_config"
 hindsight_tmp=""
+mv -f -- "$agy_mcp_tmp" "$agy_mcp_config"
+agy_mcp_tmp=""
 set -x
-printf 'Updated %s and %s from Azure Hindsight and kv-chezmoi-wu2.\n' "$env_file" "$hindsight_config"
+printf 'Updated %s, %s, and %s from Azure Hindsight and kv-chezmoi-wu2.\n' "$env_file" "$hindsight_config" "$agy_mcp_config"
 {{- end }}

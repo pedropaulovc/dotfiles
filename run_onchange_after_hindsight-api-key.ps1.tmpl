@@ -13,6 +13,8 @@ Set-PSDebug -Off
 $previousLastExitCode = $global:LASTEXITCODE
 $tempPath = $null
 $hindsightTempPath = $null
+$agyMcpTempPath = $null
+$exaMcpUrl = "https://mcp.exa.ai/mcp?tools=web_search_exa,web_search_advanced_exa"
 
 function Set-PrivateFileAcl {
     param([string] $Path)
@@ -56,7 +58,14 @@ try {
         Join-Path $HOME ".hindsight\coding-agent.json"
     }
     $hindsightDir = Split-Path -Parent $hindsightConfig
-    New-Item -ItemType Directory -Path $agentDir, $hindsightDir -Force | Out-Null
+    $agyMcpConfig = if ($env:AGY_MCP_CONFIG) {
+        $env:AGY_MCP_CONFIG
+    }
+    else {
+        Join-Path $HOME ".gemini\config\mcp_config.json"
+    }
+    $agyMcpDir = Split-Path -Parent $agyMcpConfig
+    New-Item -ItemType Directory -Path $agentDir, $hindsightDir, $agyMcpDir -Force | Out-Null
 
     Write-Output "Reading Azure Hindsight app setting and kv-chezmoi-wu2 secrets."
     $tokenOutput = (& az webapp config appsettings list `
@@ -82,6 +91,9 @@ try {
     if (Test-Path -LiteralPath $hindsightConfig -PathType Container) {
         throw "Expected $hindsightConfig to be a regular file."
     }
+    if (Test-Path -LiteralPath $agyMcpConfig -PathType Container) {
+        throw "Expected $agyMcpConfig to be a regular file."
+    }
 
     $secrets = [ordered]@{ HINDSIGHT_API_TOKEN = $token }
     $namesOutput = (& az keyvault secret list --vault-name kv-chezmoi-wu2 --query '[].name' --output json | Out-String)
@@ -101,6 +113,9 @@ try {
             throw "Azure CLI could not read vault secret $name."
         }
         $secrets[$key] = ConvertFrom-Json -InputObject $valueOutput
+    }
+    if (-not $secrets.Contains("EXA_API_KEY") -or $secrets["EXA_API_KEY"] -isnot [string] -or [string]::IsNullOrWhiteSpace($secrets["EXA_API_KEY"])) {
+        throw "Key Vault secret EXA-API-KEY is empty or missing."
     }
 
     $imports = [System.Collections.Generic.List[string]]::new()
@@ -155,14 +170,47 @@ try {
     $codingAgentSettings["apiToken"] = $token
     $codingAgentJson = (ConvertTo-Json -InputObject $codingAgentSettings -Depth 10).Replace("`r`n", "`n") + "`n"
 
+    $agyMcpSettings = [ordered]@{}
+    if (Test-Path -LiteralPath $agyMcpConfig -PathType Leaf) {
+        $existingMcpRaw = [System.IO.File]::ReadAllText($agyMcpConfig)
+        $existingMcpParsed = ConvertFrom-Json -InputObject $existingMcpRaw
+        if ($null -eq $existingMcpParsed -or $existingMcpParsed -isnot [System.Management.Automation.PSCustomObject]) {
+            throw "Expected $agyMcpConfig to contain a JSON object."
+        }
+        foreach ($prop in $existingMcpParsed.PSObject.Properties) {
+            $agyMcpSettings[$prop.Name] = $prop.Value
+        }
+    }
+    $mcpServers = [ordered]@{}
+    if ($agyMcpSettings.Contains("mcpServers")) {
+        $existingServers = $agyMcpSettings["mcpServers"]
+        if ($null -eq $existingServers -or $existingServers -isnot [System.Management.Automation.PSCustomObject]) {
+            throw "Expected mcpServers in $agyMcpConfig to be a JSON object."
+        }
+        foreach ($prop in $existingServers.PSObject.Properties) {
+            $mcpServers[$prop.Name] = $prop.Value
+        }
+    }
+    $mcpServers["exa"] = [ordered]@{
+        serverUrl = $exaMcpUrl
+        headers = [ordered]@{
+            "x-api-key" = $secrets["EXA_API_KEY"]
+        }
+    }
+    $agyMcpSettings["mcpServers"] = $mcpServers
+    $agyMcpJson = (ConvertTo-Json -InputObject $agyMcpSettings -Depth 10).Replace("`r`n", "`n") + "`n"
+
     $tempPath = Join-Path $agentDir (".env.tmp-" + [System.Guid]::NewGuid().ToString("N"))
     $hindsightTempPath = Join-Path $hindsightDir (".coding-agent.json.tmp-" + [System.Guid]::NewGuid().ToString("N"))
+    $agyMcpTempPath = Join-Path $agyMcpDir (".mcp_config.json.tmp-" + [System.Guid]::NewGuid().ToString("N"))
     $utf8 = [System.Text.UTF8Encoding]::new($false)
     [System.IO.File]::WriteAllLines($tempPath, $lines, $utf8)
     [System.IO.File]::WriteAllText($hindsightTempPath, $codingAgentJson, $utf8)
+    [System.IO.File]::WriteAllText($agyMcpTempPath, $agyMcpJson, $utf8)
     if ([System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT) {
         Set-PrivateFileAcl $tempPath
         Set-PrivateFileAcl $hindsightTempPath
+        Set-PrivateFileAcl $agyMcpTempPath
     }
     if (Test-Path -LiteralPath $envFile -PathType Leaf) {
         [System.IO.File]::Replace($tempPath, $envFile, [System.Management.Automation.Language.NullString]::Value)
@@ -178,14 +226,22 @@ try {
         [System.IO.File]::Move($hindsightTempPath, $hindsightConfig)
     }
     $hindsightTempPath = $null
+    if (Test-Path -LiteralPath $agyMcpConfig -PathType Leaf) {
+        [System.IO.File]::Replace($agyMcpTempPath, $agyMcpConfig, [System.Management.Automation.Language.NullString]::Value)
+    }
+    else {
+        [System.IO.File]::Move($agyMcpTempPath, $agyMcpConfig)
+    }
+    $agyMcpTempPath = $null
     if ([System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT) {
         # File.Replace preserves the old destination ACL.
         Set-PrivateFileAcl $envFile
         Set-PrivateFileAcl $hindsightConfig
+        Set-PrivateFileAcl $agyMcpConfig
     }
     $token = $null
     $tokenOutput = $null
-    Write-Output "Updated $envFile and $hindsightConfig from Azure Hindsight and kv-chezmoi-wu2."
+    Write-Output "Updated $envFile, $hindsightConfig, and $agyMcpConfig from Azure Hindsight and kv-chezmoi-wu2."
 }
 finally {
     if ($null -ne $tempPath) {
@@ -193,6 +249,9 @@ finally {
     }
     if ($null -ne $hindsightTempPath) {
         Remove-Item -LiteralPath $hindsightTempPath -Force -ErrorAction SilentlyContinue
+    }
+    if ($null -ne $agyMcpTempPath) {
+        Remove-Item -LiteralPath $agyMcpTempPath -Force -ErrorAction SilentlyContinue
     }
     $global:LASTEXITCODE = $previousLastExitCode
 }

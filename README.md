@@ -107,16 +107,19 @@ strings) are sourced by `~/.bashrc` from an untracked file:
 fresh machine it won't exist; the guard makes that a harmless no-op until you
 recreate it.
 
-OMP secrets are kept in the untracked `~/.omp/agent/.env`, and Antigravity CLI (`agy`)
-Hindsight settings are kept in the untracked `~/.hindsight/coding-agent.json`. The
+OMP secrets are kept in the untracked `~/.omp/agent/.env`, Antigravity CLI (`agy`)
+Hindsight settings are kept in the untracked `~/.hindsight/coding-agent.json`, and
+`agy`'s global MCP config lives in the untracked `~/.gemini/config/mcp_config.json`. The
 `run_onchange_after_hindsight-api-key` hook refreshes `HINDSIGHT_API_TOKEN` from the
 Azure app setting, writes it into both `~/.omp/agent/.env` and `~/.hindsight/coding-agent.json`
-(merged with `.chezmoitemplates/hindsight-coding-agent.json`), and imports every
+(merged with `.chezmoitemplates/hindsight-coding-agent.json`), imports every
 secret's latest value from `kv-chezmoi-wu2`, replacing `-` with `_` in names
-(for example, `EXA-API-KEY` becomes `EXA_API_KEY`). Exa provides web search;
-Scrapfly uses `SCRAPFLY_API_KEY` for scraping through the installed skills.
-The hook replaces managed keys,
-preserves unrelated entries, and leaves both files unchanged if any fetch or validation fails.
+(for example, `EXA-API-KEY` becomes `EXA_API_KEY`), and merges the `exa` MCP server
+(`https://mcp.exa.ai/mcp?tools=web_search_exa,web_search_advanced_exa` with the
+`x-api-key` header from `EXA-API-KEY`) into `~/.gemini/config/mcp_config.json`. Exa
+provides web search; Scrapfly uses `SCRAPFLY_API_KEY` for scraping through the
+installed skills. The hook replaces managed keys, preserves unrelated entries, and
+leaves all three files unchanged if any fetch or validation fails.
 The POSIX hook requires `az` and `jq` and enforces mode `600`; the Windows hook
 requires `az` and applies a user-only ACL. Values must fit OMP's single-line
 dotenv parser; the hooks reject values they cannot quote without changing.

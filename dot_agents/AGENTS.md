@@ -33,10 +33,10 @@ Email: pedro@vezza.com.br
 
 ## Research style
 - Use Exa for web search and Scrapfly for scraping. Route by task:
-  - **Search** → Exa. In OMP, use the web search tool, it is preconfigured with the Exa provider. In Antigravity, load `EXA_API_KEY` from `~/.omp/agent/.env` and query `POST https://api.exa.ai/search` (`x-api-key` header).
+  - **Search** → Exa. In OMP, use the web search tool, it is preconfigured with the Exa provider. In Antigravity, use the `exa` MCP tools (`web_search_exa` / `web_search_advanced_exa`); fall back to `POST https://api.exa.ai/search` (`x-api-key` header from `~/.omp/agent/.env`) only if the MCP server is unavailable.
   - **Read** (one page, crawl, schema extraction) → prefer the **Scrapfly CLI**. For a single URL, start with `scrapfly scrape "<url>" --format markdown`; add `--render-js` only for JavaScript content and `--proxy-pool auto` when blocked. Use `scrapfly crawl` or `scrapfly extract` for their respective tasks. Follow the installed `scrapfly-cli` skill; authentication comes from `SCRAPFLY_API_KEY`, never a literal key in command arguments.
   - **Interact** (login, multi-step click/fill, persistent page state) → `/playwright-cli` with `--headed`, or the `scrapfly-browser` skill for a cloud browser.
-  - **Credentials in Antigravity** → Antigravity does not auto-load OMP's dotenv file, so load `EXA_API_KEY` and `SCRAPFLY_API_KEY` from `~/.omp/agent/.env` into the command's environment (strip surrounding quotes such as `'...'`; never print secret values or pass literal keys on the command line).
+  - **Credentials in Antigravity** → Antigravity does not auto-load OMP's dotenv file, so for CLI/API calls (like `scrapfly` or direct Exa HTTP fallback) load `SCRAPFLY_API_KEY` / `EXA_API_KEY` from `~/.omp/agent/.env` into the command's environment (strip surrounding quotes such as `'...'`; never print secret values or pass literal keys on the command line).
 - Mirrors: Reddit → redlib (redlib.{us,de}.catsarch.com), teddit, libreddit; Twitter/X → nitter (xcancel.com); YouTube → piped/invidious, or `yt-dlp` (`--cookies-from-browser firefox/chrome` for gated videos); archives → `https://web.archive.org/web/2026/<url>`, `https://archive.{today,ph,is,li,md,vn,fo}/<url>`.
 - Fallback: `/playwright-cli` skill as above 
 - During research, leverage video subtitles via `yt-dlp --write-auto-subs --skip-download`. UI-heavy activities have the best content in videos.
