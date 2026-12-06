@@ -1,0 +1,23 @@
+{{- $manifest := includeTemplate "hindsight-coding-agent.json" . | fromJson -}}
+{{- $packageSpec := printf "%s@%s" $manifest.package $manifest.version -}}
+{{- if eq .platform "windows" -}}
+$ErrorActionPreference = "Stop"
+Set-PSDebug -Trace 1
+
+# Re-runs whenever the pinned Hindsight coding-agents package or harness changes.
+if (-not (Get-Command agy -ErrorAction SilentlyContinue)) {
+    throw "agy is required to install Hindsight coding-agents for agy."
+}
+
+if (-not (Get-Command npx -ErrorAction SilentlyContinue)) {
+    throw "npx is required to install Hindsight coding-agents for agy."
+}
+
+$packageSpec = {{ $packageSpec | toJson }}
+$harness = {{ $manifest.harness | toJson }}
+
+$null | & npx --yes $packageSpec install $harness
+if ($LASTEXITCODE -ne 0) {
+    throw "npx could not install $packageSpec for $harness."
+}
+{{- end -}}

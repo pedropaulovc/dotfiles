@@ -1,15 +1,18 @@
 {{- $config := include "private_dot_omp/private_agent/private_config.yml" | fromYaml -}}
 {{- $hindsight := $config.hindsight | toJson -}}
+{{- $codingAgent := includeTemplate "hindsight-coding-agent.json" . | fromJson -}}
+{{- $codingAgentConfig := $codingAgent.config | toJson -}}
 {{- if eq .platform "windows" -}}
 $ErrorActionPreference = "Stop"
 # Keep tracing off while handling secrets, including values returned by functions.
 Set-PSDebug -Off
 
-# The checksum makes this run whenever the rendered Hindsight section changes.
-# checksum: {{ $hindsight | sha256sum }}
+# The checksum makes this run whenever the rendered Hindsight settings change.
+# checksum: {{ printf "%s\n%s" $hindsight $codingAgentConfig | sha256sum }}
 
 $previousLastExitCode = $global:LASTEXITCODE
 $tempPath = $null
+$hindsightTempPath = $null
 
 function Set-PrivateFileAcl {
     param([string] $Path)
@@ -46,7 +49,14 @@ try {
         Join-Path $HOME ".omp\agent"
     }
     $envFile = Join-Path $agentDir ".env"
-    New-Item -ItemType Directory -Path $agentDir -Force | Out-Null
+    $hindsightConfig = if ($env:HINDSIGHT_CONFIG) {
+        $env:HINDSIGHT_CONFIG
+    }
+    else {
+        Join-Path $HOME ".hindsight\coding-agent.json"
+    }
+    $hindsightDir = Split-Path -Parent $hindsightConfig
+    New-Item -ItemType Directory -Path $agentDir, $hindsightDir -Force | Out-Null
 
     Write-Output "Reading Azure Hindsight app setting and kv-chezmoi-wu2 secrets."
     $tokenOutput = (& az webapp config appsettings list `
@@ -68,6 +78,9 @@ try {
 
     if (Test-Path -LiteralPath $envFile -PathType Container) {
         throw "Expected $envFile to be a regular file."
+    }
+    if (Test-Path -LiteralPath $hindsightConfig -PathType Container) {
+        throw "Expected $hindsightConfig to be a regular file."
     }
 
     $secrets = [ordered]@{ HINDSIGHT_API_TOKEN = $token }
@@ -121,11 +134,35 @@ try {
     }
     $lines.AddRange($imports)
 
+    $codingAgentSettings = [ordered]@{}
+    if (Test-Path -LiteralPath $hindsightConfig -PathType Leaf) {
+        $existingRaw = [System.IO.File]::ReadAllText($hindsightConfig)
+        $existingParsed = ConvertFrom-Json -InputObject $existingRaw
+        if ($null -eq $existingParsed -or $existingParsed -isnot [System.Management.Automation.PSCustomObject]) {
+            throw "Expected $hindsightConfig to contain a JSON object."
+        }
+        foreach ($prop in $existingParsed.PSObject.Properties) {
+            $codingAgentSettings[$prop.Name] = $prop.Value
+        }
+    }
+    $managedCodingAgentJson = @'
+{{ $codingAgentConfig }}
+'@
+    $managedCodingAgent = ConvertFrom-Json -InputObject $managedCodingAgentJson
+    foreach ($prop in $managedCodingAgent.PSObject.Properties) {
+        $codingAgentSettings[$prop.Name] = $prop.Value
+    }
+    $codingAgentSettings["apiToken"] = $token
+    $codingAgentJson = (ConvertTo-Json -InputObject $codingAgentSettings -Depth 10).Replace("`r`n", "`n") + "`n"
+
     $tempPath = Join-Path $agentDir (".env.tmp-" + [System.Guid]::NewGuid().ToString("N"))
+    $hindsightTempPath = Join-Path $hindsightDir (".coding-agent.json.tmp-" + [System.Guid]::NewGuid().ToString("N"))
     $utf8 = [System.Text.UTF8Encoding]::new($false)
     [System.IO.File]::WriteAllLines($tempPath, $lines, $utf8)
+    [System.IO.File]::WriteAllText($hindsightTempPath, $codingAgentJson, $utf8)
     if ([System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT) {
         Set-PrivateFileAcl $tempPath
+        Set-PrivateFileAcl $hindsightTempPath
     }
     if (Test-Path -LiteralPath $envFile -PathType Leaf) {
         [System.IO.File]::Replace($tempPath, $envFile, [System.Management.Automation.Language.NullString]::Value)
@@ -133,18 +170,29 @@ try {
     else {
         [System.IO.File]::Move($tempPath, $envFile)
     }
+    $tempPath = $null
+    if (Test-Path -LiteralPath $hindsightConfig -PathType Leaf) {
+        [System.IO.File]::Replace($hindsightTempPath, $hindsightConfig, [System.Management.Automation.Language.NullString]::Value)
+    }
+    else {
+        [System.IO.File]::Move($hindsightTempPath, $hindsightConfig)
+    }
+    $hindsightTempPath = $null
     if ([System.Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT) {
         # File.Replace preserves the old destination ACL.
         Set-PrivateFileAcl $envFile
+        Set-PrivateFileAcl $hindsightConfig
     }
-    $tempPath = $null
     $token = $null
     $tokenOutput = $null
-    Write-Output "Updated $envFile from Azure Hindsight and kv-chezmoi-wu2."
+    Write-Output "Updated $envFile and $hindsightConfig from Azure Hindsight and kv-chezmoi-wu2."
 }
 finally {
     if ($null -ne $tempPath) {
         Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue
+    }
+    if ($null -ne $hindsightTempPath) {
+        Remove-Item -LiteralPath $hindsightTempPath -Force -ErrorAction SilentlyContinue
     }
     $global:LASTEXITCODE = $previousLastExitCode
 }

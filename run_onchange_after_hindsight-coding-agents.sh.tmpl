@@ -1,0 +1,20 @@
+{{- $manifest := includeTemplate "hindsight-coding-agent.json" . | fromJson -}}
+{{- $packageSpec := printf "%s@%s" $manifest.package $manifest.version -}}
+{{- if ne .platform "windows" -}}
+#!/bin/sh
+set -eu
+set -x
+
+# Re-runs whenever the pinned Hindsight coding-agents package or harness changes.
+for dependency in agy npx; do
+  if ! command -v "$dependency" >/dev/null 2>&1; then
+    printf '%s is required to install Hindsight coding-agents for agy.\n' "$dependency" >&2
+    exit 1
+  fi
+done
+
+package_spec={{ $packageSpec | toJson }}
+harness={{ $manifest.harness | toJson }}
+
+npx --yes "$package_spec" install "$harness" </dev/null
+{{- end -}}
