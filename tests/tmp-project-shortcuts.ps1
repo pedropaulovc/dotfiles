@@ -20,6 +20,7 @@ try {
     @(
         "omp-plugin-upgrade",
         "agy-plugin-upgrade",
+        "refclone", "refsync", "refrm", "refls",
         "yct", "yc-t", "ycft", "ycot", "ycst",
         "ya", "yan", "yac", "yah", "yanc", "yacc", "yahc", "ya-t", "yant", "yact", "yaht",
         "yo", "yof", "yoh", "yoo", "yoc", "yofc", "yohc", "yooc", "yo-t", "yoft", "yoht", "yoot",

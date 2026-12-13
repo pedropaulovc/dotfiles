@@ -31,4 +31,5 @@ omp-plugins.ps1
 agy-plugins.ps1
 .local/bin/claude-creds.cmd
 .local/bin/ccs.cmd
+.local/bin/git-ref-repo.ps1
 {{ end }}
