@@ -20,10 +20,13 @@ try {
     # 1. Add read-only reference
     & $scriptPath add $upstreamDir demo -RefRoot $refRoot -WorktreeRoot $worktreeRoot -SkipTask
 
-    $barePath = Join-Path $refRoot 'demo.git'
+    $barePath = Join-Path $refRoot 'demo'
     $worktreePath = Join-Path $worktreeRoot 'demo'
     if (-not (Test-Path -LiteralPath $barePath -PathType Container)) {
         throw "Bare repo was not created at $barePath"
+    }
+    if (Test-Path -LiteralPath (Join-Path $refRoot 'demo.git')) {
+        throw 'Bare repo unexpectedly used a .git suffix.'
     }
     if (-not (Test-Path -LiteralPath (Join-Path $worktreePath 'README.md') -PathType Leaf)) {
         throw "Worktree file was not created at $worktreePath"
@@ -117,7 +120,7 @@ try {
     Write-Information 'git-ref-repo.ps1 add, read-only enforcement, list, sync, and remove passed.' -InformationAction Continue
 }
 finally {
-    foreach ($p in @((Join-Path $worktreeRoot 'demo'), (Join-Path $refRoot 'demo.git'))) {
+    foreach ($p in @((Join-Path $worktreeRoot 'demo'), (Join-Path $refRoot 'demo'))) {
         if (Test-Path -LiteralPath $p) {
             & icacls $p /grant:r "${env:USERNAME}:(OI)(CI)F" | Out-Null
         }

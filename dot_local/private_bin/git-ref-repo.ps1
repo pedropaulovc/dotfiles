@@ -147,7 +147,7 @@ function Add-ReferenceRepo {
     New-Item -ItemType Directory -Path $RefRoot -Force | Out-Null
     New-Item -ItemType Directory -Path $WorktreeRoot -Force | Out-Null
 
-    $barePath = Join-Path $RefRoot "$repoName.git"
+    $barePath = Join-Path $RefRoot $repoName
     $worktreePath = Join-Path $WorktreeRoot $repoName
 
     if (Test-Path -LiteralPath $barePath) {
@@ -250,9 +250,9 @@ function Sync-ReferenceRepos {
     }
 
     $repoFilterName = if (-not [string]::IsNullOrWhiteSpace($Target)) { $Target } else { $Name }
-    $bareRepos = @(Get-ChildItem -LiteralPath $RefRoot -Directory -Filter '*.git')
+    $bareRepos = @(Get-ChildItem -LiteralPath $RefRoot -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'HEAD') -PathType Leaf })
     if (-not [string]::IsNullOrWhiteSpace($repoFilterName)) {
-        $bareRepos = @(Get-Item -LiteralPath (Join-Path $RefRoot "$repoFilterName.git") -ErrorAction Stop)
+        $bareRepos = @(Get-Item -LiteralPath (Join-Path $RefRoot $repoFilterName) -ErrorAction Stop)
     }
 
     if ($bareRepos.Count -eq 0) {
@@ -261,7 +261,7 @@ function Sync-ReferenceRepos {
     }
 
     foreach ($repo in $bareRepos) {
-        $repoName = $repo.Name -replace '\.git$', ''
+        $repoName = $repo.Name
         $worktreePath = Join-Path $WorktreeRoot $repoName
         Sync-SingleReferenceRepo -BarePath $repo.FullName -WorktreePath $worktreePath
     }
@@ -274,7 +274,7 @@ function Remove-ReferenceRepo {
     }
 
     $safeName = Resolve-RepoName -RepoUrl $repoName -ExplicitName $repoName
-    $barePath = Join-Path $RefRoot "$safeName.git"
+    $barePath = Join-Path $RefRoot $safeName
     $worktreePath = Join-Path $WorktreeRoot $safeName
 
     if (-not (Test-Path -LiteralPath $barePath) -and -not (Test-Path -LiteralPath $worktreePath)) {
@@ -299,9 +299,9 @@ function Get-ReferenceRepos {
         return
     }
 
-    $bareRepos = @(Get-ChildItem -LiteralPath $RefRoot -Directory -Filter '*.git')
+    $bareRepos = @(Get-ChildItem -LiteralPath $RefRoot -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'HEAD') -PathType Leaf })
     foreach ($repo in $bareRepos) {
-        $repoName = $repo.Name -replace '\.git$', ''
+        $repoName = $repo.Name
         $worktreePath = Join-Path $WorktreeRoot $repoName
         $trackedBranch = (& git -C $repo.FullName config --get ref.branch 2>$null)
         if ([string]::IsNullOrWhiteSpace($trackedBranch)) {
