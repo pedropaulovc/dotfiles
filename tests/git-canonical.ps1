@@ -108,6 +108,19 @@ try {
     $rescuedShas = @(& git -C $canonical for-each-ref --format='%(objectname)' refs/canonical/rescued)
     Assert-That ($rescuedShas -contains $localCommit) 'Local commit was not kept in a rescue ref.'
 
+    # 5b. A failing fetch fails the sync and the warning carries git's stderr.
+    & git -C $canonical remote set-url origin (Join-Path $tempDir 'missing')
+    $syncFailed = $false
+    try {
+        & $scriptPath sync -Root $root -WarningVariable syncWarnings -WarningAction SilentlyContinue
+    }
+    catch {
+        $syncFailed = $true
+    }
+    & git -C $canonical remote set-url origin $upstreamDir
+    Assert-That $syncFailed 'Sync succeeded although fetch failed.'
+    Assert-That (($syncWarnings -join ' ') -match 'does not appear to be a git repository') "Sync warning lacks git's stderr: $syncWarnings"
+
     # 6. list reports the clone state.
     $listed = @(& $scriptPath list -Root $root)
     Assert-That ($listed.Count -eq 1) "Expected one listed clone, got $($listed.Count)."

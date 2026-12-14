@@ -86,12 +86,22 @@ function Resolve-DefaultBranch {
 function Invoke-Git {
     param([Parameter(Mandatory)][string[]]$Arguments)
 
-    $output = & git @Arguments
+    # Keep stderr: the scheduled sync only leaves its transcript, which does not
+    # record native stderr, so put it in the exception message.
+    $stdout = [System.Collections.Generic.List[string]]::new()
+    $stderr = [System.Collections.Generic.List[string]]::new()
+    foreach ($line in & git @Arguments 2>&1) {
+        if ($line -is [System.Management.Automation.ErrorRecord]) {
+            $stderr.Add($line.ToString())
+            continue
+        }
+        $stdout.Add($line)
+    }
     if ($LASTEXITCODE -ne 0) {
-        throw "git $($Arguments -join ' ') failed (exit $LASTEXITCODE)"
+        throw "git $($Arguments -join ' ') failed (exit $LASTEXITCODE): $($stderr -join ' | ')"
     }
 
-    return $output
+    return $stdout
 }
 
 function Get-CanonicalBranch {
@@ -168,21 +178,26 @@ function Set-CanonicalConfig {
 
 function Register-SyncTask {
     $logFile = if ([string]::IsNullOrWhiteSpace($LogPath)) { Join-Path $env:LOCALAPPDATA 'git-canonical\sync.log' } else { $LogPath }
+    # Task Scheduler cannot resolve a bare 'pwsh.exe' when pwsh is a Store app
+    # execution alias (task result 0x80070002); register the resolved path.
+    $pwshPath = (Get-Command -Name 'pwsh' -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    # -WindowStyle Hidden still flashes a console every run; a headless conhost
+    # never creates a window for pwsh or the git processes it starts. conhost
+    # does not pass pwsh's exit code through (LastTaskResult stays 0), so sync
+    # failures surface as WARNING lines in the log.
     $argList = @(
+        '--headless'
+        "`"$pwshPath`""
         '-NoLogo'
         '-NoProfile'
         '-NonInteractive'
-        '-WindowStyle', 'Hidden'
         '-File', "`"$PSCommandPath`""
         'sync'
         '-Root', "`"$Root`""
         '-LogPath', "`"$logFile`""
     ) -join ' '
 
-    # Task Scheduler cannot resolve a bare 'pwsh.exe' when pwsh is a Store app
-    # execution alias (task result 0x80070002); register the resolved path.
-    $pwshPath = (Get-Command -Name 'pwsh' -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-    $taskAction = New-ScheduledTaskAction -Execute $pwshPath -Argument $argList
+    $taskAction = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\conhost.exe') -Argument $argList
     $taskTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
     $taskSettings = New-ScheduledTaskSettingsSet `
         -MultipleInstances IgnoreNew `
