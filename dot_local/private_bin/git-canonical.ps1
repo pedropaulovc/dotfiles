@@ -179,7 +179,10 @@ function Register-SyncTask {
         '-LogPath', "`"$logFile`""
     ) -join ' '
 
-    $taskAction = New-ScheduledTaskAction -Execute 'pwsh.exe' -Argument $argList
+    # Task Scheduler cannot resolve a bare 'pwsh.exe' when pwsh is a Store app
+    # execution alias (task result 0x80070002); register the resolved path.
+    $pwshPath = (Get-Command -Name 'pwsh' -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $taskAction = New-ScheduledTaskAction -Execute $pwshPath -Argument $argList
     $taskTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes $IntervalMinutes)
     $taskSettings = New-ScheduledTaskSettingsSet `
         -MultipleInstances IgnoreNew `
