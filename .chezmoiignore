@@ -19,6 +19,11 @@ reminder-update-claude-ai.sh
 # extensionless symlink isn't runnable from Windows PATH (needs PATHEXT); use the .cmd shim there.
 .local/bin/claude-creds
 .local/bin/ccs
+.local/bin/git-ref-repo
+.local/bin/refclone
+.local/bin/refsync
+.local/bin/refrm
+.local/bin/refls
 omp-plugins.sh
 agy-plugins.sh
 {{ else }}
