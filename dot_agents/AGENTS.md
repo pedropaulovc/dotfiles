@@ -52,7 +52,7 @@ Email: pedro@vezza.com.br
 - External-facing docs (README, GitHub issues, PR descriptions, first emails — not internal docs): brevity, drafted for the audience. An issue's maintainer knows their software — show preliminary findings, don't declare the root cause for them; hide detail in `<details>`. Use /humanizer against AI slop.
 - If you are coordinating long-running subagents, check-in on them periodically to understand if they are struggling with a problem or wasting time on repetitive work. For the former, consider dispatching a smarter agent from same family or if still stuck, an agent from a different family. For the latter, dispatch parallel agent to apply empirical skepticism, see below, and investigate how to automate repetitive work and then document the process in a resusable skill 
 - When reporting time, use Seattle local time
-- ASCII diagrams are forbidden. Use PNG instead.
+- ASCII diagrams and console-embedded pictures or SVG are forbidden. Provide a PNG path to the user instead instead.
 
 ## Coding style
 - Do NOT add backwards-compatibility provisions unless told otherwise. Make sweeping changes toward what vanilla libraries/frameworks expect; git/backups are the rollback.
