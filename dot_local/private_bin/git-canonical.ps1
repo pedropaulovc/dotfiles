@@ -196,7 +196,7 @@ function Register-SyncTask {
 
 function Add-CanonicalRepo {
     if ([string]::IsNullOrWhiteSpace($Target)) {
-        throw 'Usage: canonclone <owner/repo|url> [name] [-Branch <branch>]'
+        throw 'Usage: git canonical add <owner/repo|url> [name] [-Branch <branch>]'
     }
 
     $repoUrl = Resolve-RepoUrl -Spec $Target
@@ -205,7 +205,7 @@ function Add-CanonicalRepo {
     $path = Join-Path $Root $repoName
 
     if (Test-Path -LiteralPath $path) {
-        throw "Path already exists: $path (use canonsync $repoName or canonrm $repoName)"
+        throw "Path already exists: $path (use git canonical sync $repoName or git canonical remove $repoName)"
     }
 
     New-Item -ItemType Directory -Path $Root -Force | Out-Null
@@ -354,7 +354,7 @@ function Invoke-LoggedSync {
 function Remove-CanonicalRepo {
     $repoName = if (-not [string]::IsNullOrWhiteSpace($Target)) { $Target } else { $Name }
     if ([string]::IsNullOrWhiteSpace($repoName)) {
-        throw 'Usage: canonrm <name>'
+        throw 'Usage: git canonical remove <name>'
     }
 
     $repo = Get-NamedCanonicalRepo -RepoName $repoName

@@ -20,7 +20,7 @@ Email: pedro@vezza.com.br
 - Leverage stacked PRs to keep changes reviewable. Remember to use `gh stack`.
 - Make liberal use of `gh attach` (`sudosubin/gh-attach`) to attach screenshots, renders, plots, and log/trace files to PR descriptions, issue bodies, issue/PR comments, and commit comments. Auth is a browser cookie, not the `gh` token. Sources are pinned in `~/.config/gh/attach.yml`. On `failed to resolve usable cookie source`, re-login to GitHub in that browser.
 - Cleanup after yourself / your subagents. Once done, delete worktrees, --delete-branch.
-- Canonical clones: `D:\src\<repo>` (Windows) or `~/src/<repo>` (Linux/WSL) checkouts with `git config canonical.branch` set are shared starting points, detached at `origin/main` and re-synced every 10 minutes. Never edit, build, or commit in them: the sync saves stray changes to `refs/canonical/rescued/*` and resets. Before changing anything, move into your own worktree: omp `/wt` (or task isolation), Claude `--worktree`, or plain git `git worktree add <root>/.wt/<repo>-<topic> -b <branch> origin/main` and `cd` there (Antigravity/agy and any other harness). Standard git (fetch, commit, push, rebase) works normally inside the worktree.
+- Start work in a git worktree of your own unless the harness already put you in one (omp `/wt`, task isolation): from the repo root, `git worktree add ../.wt/<repo>-<topic> -b <branch> origin/main`, then work there. A repo's own instructions to work on `main` take precedence.
 - Use harness' provided temp folder / scratchpad to store intermediate data instead of system temp folders
 
 ## Shell usage

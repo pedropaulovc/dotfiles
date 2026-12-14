@@ -28,21 +28,20 @@ head_sha() {
   git -C "$canonical" rev-parse HEAD
 }
 
+canonical_cmd() {
+  PATH="$bin_dir:$PATH" git canonical "$@"
+}
+
 mkdir -p "$bin_dir" "$upstream_dir"
-cp "$repo_dir/dot_local/private_bin/executable_git-canonical" "$bin_dir/git-canonical"
+cp "$repo_dir/.chezmoitemplates/git-canonical.sh" "$bin_dir/git-canonical"
 chmod +x "$bin_dir/git-canonical"
-for cmd in canonclone canonsync canonrm canonls; do
-  target=$(cat "$repo_dir/dot_local/private_bin/symlink_${cmd}")
-  [ "$target" = "git-canonical" ] || fail "unexpected symlink target for $cmd: $target"
-  ln -s "$target" "$bin_dir/$cmd"
-done
 
 git -C "$upstream_dir" init --quiet -b main
 printf '.venv/\n' >"$upstream_dir/.gitignore"
 v1=$(publish_upstream v1 initial)
 
-# 1. canonclone: writable clone, detached at origin/main, no stale local branch.
-"$bin_dir/canonclone" "$upstream_dir" demo --root "$root" --skip-task >/dev/null
+# 1. add: writable clone, detached at origin/main, no stale local branch.
+canonical_cmd add "$upstream_dir" demo --root "$root" --skip-task >/dev/null
 [ "$(head_sha)" = "$v1" ] || fail 'canonical clone is not at upstream v1'
 ! git -C "$canonical" symbolic-ref --quiet HEAD >/dev/null || fail 'canonical HEAD is not detached'
 [ -z "$(git -C "$canonical" branch --list main)" ] || fail 'canonical clone kept a local main branch'
@@ -61,7 +60,7 @@ git -C "$agent_worktree" fetch --quiet origin
 mkdir -p "$canonical/.venv"
 printf 'env\n' >"$canonical/.venv/marker"
 v2=$(publish_upstream v2 second)
-"$bin_dir/canonsync" --root "$root" >/dev/null
+canonical_cmd sync --root "$root" >/dev/null
 [ "$(head_sha)" = "$v2" ] || fail 'sync did not advance the canonical clone to v2'
 [ "$(cat "$canonical/README.md")" = v2 ] || fail 'sync did not update the working tree'
 [ -f "$canonical/.venv/marker" ] || fail 'sync deleted an ignored file'
@@ -71,7 +70,7 @@ v2=$(publish_upstream v2 second)
 printf 'edited\n' >"$canonical/README.md"
 printf 'stray\n' >"$canonical/stray.txt"
 v3=$(publish_upstream v3 third)
-"$bin_dir/canonsync" --root "$root" >/dev/null 2>&1
+canonical_cmd sync --root "$root" >/dev/null 2>&1
 [ "$(head_sha)" = "$v3" ] || fail 'dirty sync did not reset to v3'
 [ -z "$(git -C "$canonical" status --porcelain)" ] || fail 'dirty sync left the checkout dirty'
 [ -f "$canonical/.venv/marker" ] || fail 'dirty sync deleted an ignored file'
@@ -87,32 +86,32 @@ git -C "$canonical" add local.txt
 git -C "$canonical" "${identity[@]}" commit --quiet -m local
 local_commit=$(head_sha)
 v4=$(publish_upstream v4 fourth)
-"$bin_dir/canonsync" --root "$root" >/dev/null 2>&1
+canonical_cmd sync --root "$root" >/dev/null 2>&1
 [ "$(head_sha)" = "$v4" ] || fail 'sync did not reset a local commit to v4'
 git -C "$canonical" for-each-ref --format='%(objectname)' refs/canonical/rescued | grep -qx "$local_commit" ||
   fail 'local commit was not kept in a rescue ref'
 
 # 6. A failing repo fails the sync instead of being reported as synced.
 git -C "$canonical" remote set-url origin "$tmp_dir/missing"
-if "$bin_dir/canonsync" --root "$root" >/dev/null 2>&1; then
+if canonical_cmd sync --root "$root" >/dev/null 2>&1; then
   fail 'sync succeeded although fetch failed'
 fi
 git -C "$canonical" remote set-url origin "$upstream_dir"
 
-# 7. canonls reports the clone state.
-listed=$("$bin_dir/canonls" --root "$root" | awk 'NR == 2 { print $1, $2, $4, $5, $6, $7 }')
-[ "$listed" = 'demo main 0 clean 1 2' ] || fail "unexpected canonls output: $listed"
+# 7. list reports the clone state.
+listed=$(canonical_cmd list --root "$root" | awk 'NR == 2 { print $1, $2, $4, $5, $6, $7 }')
+[ "$listed" = 'demo main 0 clean 1 2' ] || fail "unexpected list output: $listed"
 
-# 8. canonrm refuses while agent worktrees depend on the clone, rejects traversal.
-if "$bin_dir/canonrm" demo --root "$root" >/dev/null 2>&1; then
-  fail 'canonrm deleted a clone that still had linked worktrees'
+# 8. remove refuses while agent worktrees depend on the clone, rejects traversal.
+if canonical_cmd remove demo --root "$root" >/dev/null 2>&1; then
+  fail 'remove deleted a clone that still had linked worktrees'
 fi
-[ -d "$canonical" ] || fail 'refused canonrm still deleted the clone'
-if "$bin_dir/canonrm" ../escape --root "$root" >/dev/null 2>&1; then
-  fail 'canonrm accepted a path traversal name'
+[ -d "$canonical" ] || fail 'refused remove still deleted the clone'
+if canonical_cmd remove ../escape --root "$root" >/dev/null 2>&1; then
+  fail 'remove accepted a path traversal name'
 fi
 git -C "$canonical" worktree remove --force "$agent_worktree"
-"$bin_dir/canonrm" demo --root "$root" >/dev/null
-[ ! -e "$canonical" ] || fail 'canonrm did not delete the canonical clone'
+canonical_cmd remove demo --root "$root" >/dev/null
+[ ! -e "$canonical" ] || fail 'remove did not delete the canonical clone'
 
 printf 'git-canonical add, agent worktree flow, sync (clean, dirty, local commit, failure), list, and remove passed.\n'

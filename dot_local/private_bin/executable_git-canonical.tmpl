@@ -1,0 +1,8 @@
+{{- if eq .platform "windows" -}}
+#!/bin/sh
+# git runs ~/.local/bin/git-canonical for `git canonical ...` but cannot run a .ps1
+# itself; Git for Windows' sh converts $HOME to a Windows path for pwsh.
+exec pwsh -NoLogo -NoProfile -File "$HOME/.local/bin/git-canonical.ps1" "$@"
+{{ else -}}
+{{ template "git-canonical.sh" . }}
+{{- end -}}

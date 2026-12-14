@@ -38,11 +38,11 @@ info() {
 usage() {
   cat <<'EOF'
 Usage:
-  git-canonical <add|sync|remove|list|install-task> [args...] [options...]
-  canonclone <owner/repo|url> [name] [-b|--branch <branch>] [options...]
-  canonsync  [name] [options...]
-  canonrm    <name> [options...]
-  canonls    [options...]
+  git canonical add <owner/repo|url> [name] [-b|--branch <branch>] [options...]
+  git canonical sync [name] [options...]
+  git canonical remove <name> [options...]
+  git canonical list [options...]
+  git canonical install-task [options...]
 
 Options:
   -b, --branch <branch>   Branch to track on add (default: remote HEAD or main)
@@ -245,7 +245,7 @@ EOF
 
 add_canonical_repo() {
   if [ -z "$TARGET" ]; then
-    printf 'Usage: canonclone <owner/repo|url> [name] [-b|--branch <branch>]\n' >&2
+    printf 'Usage: git canonical add <owner/repo|url> [name] [-b|--branch <branch>]\n' >&2
     exit 2
   fi
 
@@ -257,7 +257,7 @@ add_canonical_repo() {
 
   acquire_lock
   if [ -e "$path" ] || [ -L "$path" ]; then
-    die "Path already exists: $path (use canonsync $repo_name or canonrm $repo_name)"
+    die "Path already exists: $path (use git canonical sync $repo_name or git canonical remove $repo_name)"
   fi
 
   CLEANUP_REMOVE_PATH=$path
@@ -380,7 +380,7 @@ sync_canonical_repos() {
 remove_canonical_repo() {
   local repo_name=${TARGET:-$NAME}
   if [ -z "$repo_name" ]; then
-    printf 'Usage: canonrm <name>\n' >&2
+    printf 'Usage: git canonical remove <name>\n' >&2
     exit 2
   fi
 
@@ -431,13 +431,6 @@ list_canonical_repos() {
 }
 
 parse_args() {
-  case "$(basename -- "$0")" in
-    canonclone) ACTION="add" ;;
-    canonsync) ACTION="sync" ;;
-    canonrm) ACTION="remove" ;;
-    canonls) ACTION="list" ;;
-  esac
-
   local positionals=()
   while [ "$#" -gt 0 ]; do
     case "$1" in

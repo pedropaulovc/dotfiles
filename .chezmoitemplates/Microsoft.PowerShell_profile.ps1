@@ -343,22 +343,6 @@ function global:Set-LocationSrc {
     Set-Location C:\src
 }
 
-function global:Invoke-CanonicalClone {
-    & (Join-Path $HOME '.local\bin\git-canonical.ps1') add @args
-}
-
-function global:Invoke-CanonicalSync {
-    & (Join-Path $HOME '.local\bin\git-canonical.ps1') sync @args
-}
-
-function global:Invoke-CanonicalRemove {
-    & (Join-Path $HOME '.local\bin\git-canonical.ps1') remove @args
-}
-
-function global:Invoke-CanonicalList {
-    & (Join-Path $HOME '.local\bin\git-canonical.ps1') list @args
-}
-
 function global:Invoke-KillAll {
     param(
         [string] $Name
@@ -439,10 +423,6 @@ Set-Alias -Scope Global -Name pyoft -Value Invoke-PinnedYoloOmpFableTemporary
 Set-Alias -Scope Global -Name pyoht -Value Invoke-PinnedYoloOmpHaikuTemporary
 Set-Alias -Scope Global -Name pyoot -Value Invoke-PinnedYoloOmpOpusTemporary
 Set-Alias -Scope Global -Name src -Value Set-LocationSrc
-Set-Alias -Scope Global -Name canonclone -Value Invoke-CanonicalClone
-Set-Alias -Scope Global -Name canonsync -Value Invoke-CanonicalSync
-Set-Alias -Scope Global -Name canonrm -Value Invoke-CanonicalRemove
-Set-Alias -Scope Global -Name canonls -Value Invoke-CanonicalList
 Set-Alias -Scope Global -Name ?? -Value Invoke-ShellGpt
 Set-Alias -Scope Global -Name which -Value 'C:\Windows\System32\where.exe'
 Set-Alias -Scope Global -Name killall -Value Invoke-KillAll

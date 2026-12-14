@@ -9,6 +9,8 @@ $root = Join-Path $tempDir 'src'
 $canonical = Join-Path $root 'demo'
 $agentWorktree = Join-Path $root '.wt/demo-feature'
 $identity = @('-c', 'user.name=test', '-c', 'user.email=test@example.com')
+$homeDir = Join-Path $tempDir 'home'
+$binDir = Join-Path $homeDir '.local/bin'
 
 function Assert-That {
     param([bool]$Condition, [string]$Message)
@@ -29,15 +31,29 @@ function Get-Head {
     return (& git -C $canonical rev-parse HEAD).Trim()
 }
 
-New-Item -ItemType Directory -Path $upstreamDir -Force | Out-Null
+New-Item -ItemType Directory -Path $upstreamDir, $binDir -Force | Out-Null
+
+# Install the script and the rendered `git canonical` shim into a scratch HOME.
+Copy-Item -LiteralPath $scriptPath -Destination (Join-Path $binDir 'git-canonical.ps1')
+& chezmoi --source $repoDir execute-template --override-data '{"platform":"windows"}' `
+    --file (Join-Path $repoDir 'dot_local/private_bin/executable_git-canonical.tmpl') `
+    --output (Join-Path $binDir 'git-canonical')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Could not render the git-canonical shim.'
+}
+$originalHome = $env:HOME
+$originalPath = $env:PATH
 
 try {
+    $env:HOME = $homeDir
+    $env:PATH = "$binDir;$originalPath"
     & git -C $upstreamDir init --quiet -b main
     '.venv/' | Set-Content -LiteralPath (Join-Path $upstreamDir '.gitignore')
     $v1 = Publish-Upstream -Content 'v1' -Message 'initial'
 
-    # 1. add: writable clone, detached at origin/main, no stale local branch.
-    & $scriptPath add $upstreamDir demo -Root $root -SkipTask
+    # 1. add through `git canonical`: writable clone, detached at origin/main, no stale local branch.
+    & git canonical add $upstreamDir demo -Root $root -SkipTask
+    Assert-That ($LASTEXITCODE -eq 0) 'git canonical add failed.'
     Assert-That ((Get-Head) -eq $v1) 'Canonical clone is not at upstream v1.'
     & git -C $canonical symbolic-ref --quiet HEAD *> $null
     Assert-That ($LASTEXITCODE -ne 0) 'Canonical HEAD is not detached.'
@@ -60,7 +76,8 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $canonical '.venv') | Out-Null
     'env' | Set-Content -LiteralPath (Join-Path $canonical '.venv/marker')
     $v2 = Publish-Upstream -Content 'v2' -Message 'second'
-    & $scriptPath sync -Root $root
+    & git canonical sync -Root $root
+    Assert-That ($LASTEXITCODE -eq 0) 'git canonical sync failed.'
     Assert-That ((Get-Head) -eq $v2) 'Sync did not advance the canonical clone to v2.'
     Assert-That ((Get-Content -LiteralPath (Join-Path $canonical 'README.md') -Raw).Trim() -eq 'v2') 'Sync did not update the working tree.'
     Assert-That (Test-Path -LiteralPath (Join-Path $canonical '.venv/marker')) 'Sync deleted an ignored file.'
@@ -114,5 +131,7 @@ try {
     Write-Information 'git-canonical.ps1 add, agent worktree flow, sync (clean, dirty, local commit), list, and remove passed.' -InformationAction Continue
 }
 finally {
+    $env:HOME = $originalHome
+    $env:PATH = $originalPath
     Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
 }
