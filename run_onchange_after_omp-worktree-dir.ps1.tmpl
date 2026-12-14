@@ -1,0 +1,13 @@
+{{ if eq .platform "windows" -}}
+$ErrorActionPreference = 'Stop'
+
+# Canonical clones (git-canonical.ps1) live on the D: Dev Drive. Keep omp worktrees
+# (/wt, task isolation, clone-first `git worktree add`) on the same ReFS volume so
+# they are block clones. OMP_WORKTREE_DIR wins over worktree.base in config.yml.
+if (-not (Test-Path -LiteralPath 'D:\')) {
+    Write-Warning 'No D: volume; leaving OMP_WORKTREE_DIR unset.'
+    return
+}
+
+[Environment]::SetEnvironmentVariable('OMP_WORKTREE_DIR', 'D:\src\.wt', 'User')
+{{ end -}}

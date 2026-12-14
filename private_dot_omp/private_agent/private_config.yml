@@ -49,6 +49,7 @@ task:
     commits: ai
     enabled: true
   maxRecursionDepth: 2
+# On Windows, OMP_WORKTREE_DIR (run_onchange_after_omp-worktree-dir) overrides this with D:\src\.wt.
 worktree:
   base: ~/src/.omp/wt
 commands:

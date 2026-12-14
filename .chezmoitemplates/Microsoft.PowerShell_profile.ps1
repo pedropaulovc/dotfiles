@@ -343,20 +343,20 @@ function global:Set-LocationSrc {
     Set-Location C:\src
 }
 
-function global:Invoke-RefClone {
-    & (Join-Path $HOME '.local\bin\git-ref-repo.ps1') add @args
+function global:Invoke-CanonicalClone {
+    & (Join-Path $HOME '.local\bin\git-canonical.ps1') add @args
 }
 
-function global:Invoke-RefSync {
-    & (Join-Path $HOME '.local\bin\git-ref-repo.ps1') sync @args
+function global:Invoke-CanonicalSync {
+    & (Join-Path $HOME '.local\bin\git-canonical.ps1') sync @args
 }
 
-function global:Invoke-RefRemove {
-    & (Join-Path $HOME '.local\bin\git-ref-repo.ps1') remove @args
+function global:Invoke-CanonicalRemove {
+    & (Join-Path $HOME '.local\bin\git-canonical.ps1') remove @args
 }
 
-function global:Invoke-RefList {
-    & (Join-Path $HOME '.local\bin\git-ref-repo.ps1') list @args
+function global:Invoke-CanonicalList {
+    & (Join-Path $HOME '.local\bin\git-canonical.ps1') list @args
 }
 
 function global:Invoke-KillAll {
@@ -439,10 +439,10 @@ Set-Alias -Scope Global -Name pyoft -Value Invoke-PinnedYoloOmpFableTemporary
 Set-Alias -Scope Global -Name pyoht -Value Invoke-PinnedYoloOmpHaikuTemporary
 Set-Alias -Scope Global -Name pyoot -Value Invoke-PinnedYoloOmpOpusTemporary
 Set-Alias -Scope Global -Name src -Value Set-LocationSrc
-Set-Alias -Scope Global -Name refclone -Value Invoke-RefClone
-Set-Alias -Scope Global -Name refsync -Value Invoke-RefSync
-Set-Alias -Scope Global -Name refrm -Value Invoke-RefRemove
-Set-Alias -Scope Global -Name refls -Value Invoke-RefList
+Set-Alias -Scope Global -Name canonclone -Value Invoke-CanonicalClone
+Set-Alias -Scope Global -Name canonsync -Value Invoke-CanonicalSync
+Set-Alias -Scope Global -Name canonrm -Value Invoke-CanonicalRemove
+Set-Alias -Scope Global -Name canonls -Value Invoke-CanonicalList
 Set-Alias -Scope Global -Name ?? -Value Invoke-ShellGpt
 Set-Alias -Scope Global -Name which -Value 'C:\Windows\System32\where.exe'
 Set-Alias -Scope Global -Name killall -Value Invoke-KillAll
