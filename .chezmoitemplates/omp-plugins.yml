@@ -7,6 +7,7 @@ marketplace:
 plugins:
   - cloudflare-temp-accounts@agent-plugins
   - developing-solidworks@agent-plugins
+  - gstack-entrepreneur@agent-plugins
   - mediocrity-detector@agent-plugins
   - omp-ask-image-guard@agent-plugins
   - omp-persist-system-prompt@agent-plugins
