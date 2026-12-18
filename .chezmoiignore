@@ -19,6 +19,7 @@ reminder-update-claude-ai.sh
 # extensionless symlink isn't runnable from Windows PATH (needs PATHEXT); use the .cmd shim there.
 .local/bin/claude-creds
 .local/bin/ccs
+.local/bin/thumbme
 omp-plugins.sh
 agy-plugins.sh
 {{ else }}
@@ -31,6 +32,7 @@ omp-plugins.ps1
 agy-plugins.ps1
 .local/bin/claude-creds.cmd
 .local/bin/ccs.cmd
+.local/bin/thumbme.cmd
 .local/bin/git-canonical.ps1
 omp-worktree-dir.ps1
 {{ end }}

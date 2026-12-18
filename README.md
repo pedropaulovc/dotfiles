@@ -16,6 +16,8 @@ the source tree renders byte-identical to what's already installed on each OS.
 | `~/.config/hindsight/compose.yaml`           | `private_dot_config/private_hindsight/compose.yaml`                 | WSL/Linux        |
 | `~/.config/systemd/user/solidworks-screens.service` | `private_dot_config/systemd/user/solidworks-screens.service` | WSL/Linux |
 | `$PROFILE` (PowerShell 7)                   | `OneDrive/Documentos/PowerShell/Microsoft.PowerShell_profile.ps1` | Windows          |
+| `~/.local/bin/thumbme.mjs`                  | `dot_local/private_bin/executable_thumbme.mjs`                    | both             |
+| `~/.local/bin/thumbme` / `thumbme.cmd`      | `dot_local/private_bin/symlink_thumbme`, `thumbme.cmd`            | WSL/Linux, Win   |
 | `~/.gitconfig`                              | `dot_gitconfig.tmpl`                                              | both (templated) |
 | `~/.agents/AGENTS.md`                       | `dot_agents/AGENTS.md`                                            | both             |
 | `~/.codex/AGENTS.md`                        | `dot_codex/AGENTS.md.tmpl`                                        | both             |
@@ -92,6 +94,10 @@ journalctl --user -u solidworks-screens.service -f
 Open `http://localhost:8766`. Enable user lingering with
 `loginctl enable-linger "$USER"` to start without an interactive login.
 On WSL, the distro must be running.
+
+## thumbme
+
+`thumbme` generates video contact sheets matching Pedro's `ThumbnailMe.ini` preset (6×6 grid, 1920px wide, 1px black gap, JPEG Q80, blank-frame skip 0.80, Century Gothic 12pt upper-left metadata header, 10pt lower-right timestamps with black shadow). It uses `ffprobe` + parallel keyframe-seeking `ffmpeg` extraction and ImageMagick (`magick` on IM7 / `convert` on IM6). Outputs default to `<stem>.jpg` next to each video; pass `-o`/`--out-dir` to redirect, or `thumbme --help` for all overrides.
 
 ## Secrets
 
