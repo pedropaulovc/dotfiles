@@ -59,28 +59,37 @@ function Resolve-RepoName {
     return $resolved
 }
 
-function Resolve-DefaultBranch {
+function Resolve-RemoteTarget {
     param(
         [Parameter(Mandatory)][string]$RepoUrl,
         [string]$ExplicitBranch
     )
 
-    if (-not [string]::IsNullOrWhiteSpace($ExplicitBranch)) {
-        return $ExplicitBranch
-    }
-
     $symrefLines = @(& git ls-remote --symref $RepoUrl HEAD 2>$null)
-    if ($LASTEXITCODE -ne 0) {
-        return 'main'
+    $lsRemoteOk = $LASTEXITCODE -eq 0
+    $isEmpty = $false
+    if ($lsRemoteOk -and $symrefLines.Count -eq 0) {
+        $headLines = @(& git ls-remote --heads $RepoUrl 2>$null)
+        $isEmpty = $LASTEXITCODE -eq 0 -and $headLines.Count -eq 0
     }
 
-    foreach ($line in $symrefLines) {
-        if ($line -match '^ref:\s+refs/heads/(\S+)\s+HEAD$') {
-            return $Matches[1]
+    $branch = $ExplicitBranch
+    if ([string]::IsNullOrWhiteSpace($branch)) {
+        $branch = 'main'
+        if ($lsRemoteOk) {
+            foreach ($line in $symrefLines) {
+                if ($line -match '^ref:\s+refs/heads/(\S+)\s+HEAD$') {
+                    $branch = $Matches[1]
+                    break
+                }
+            }
         }
     }
 
-    return 'main'
+    return [pscustomobject]@{
+        Branch  = $branch
+        IsEmpty = $isEmpty
+    }
 }
 
 function Invoke-Git {
@@ -216,7 +225,8 @@ function Add-CanonicalRepo {
 
     $repoUrl = Resolve-RepoUrl -Spec $Target
     $repoName = Resolve-RepoName -RepoUrl $repoUrl -ExplicitName $Name
-    $trackedBranch = Resolve-DefaultBranch -RepoUrl $repoUrl -ExplicitBranch $Branch
+    $remote = Resolve-RemoteTarget -RepoUrl $repoUrl -ExplicitBranch $Branch
+    $trackedBranch = $remote.Branch
     $path = Join-Path $Root $repoName
 
     if (Test-Path -LiteralPath $path) {
@@ -227,11 +237,18 @@ function Add-CanonicalRepo {
 
     $created = $false
     try {
-        Invoke-Git -Arguments @('clone', '--no-checkout', '--branch', $trackedBranch, $repoUrl, $path) | Out-Null
-        Set-CanonicalConfig -Path $path -TrackedBranch $trackedBranch
-        Invoke-Git -Arguments @('-C', $path, 'checkout', '--quiet', '--detach', "origin/$trackedBranch") | Out-Null
-        # No local branch: it would go stale; worktrees branch from origin/<branch>.
-        Invoke-Git -Arguments @('-C', $path, 'branch', '--quiet', '-D', $trackedBranch) | Out-Null
+        if ($remote.IsEmpty) {
+            Invoke-Git -Arguments @('clone', '--no-checkout', $repoUrl, $path) | Out-Null
+            Set-CanonicalConfig -Path $path -TrackedBranch $trackedBranch
+            Invoke-Git -Arguments @('-C', $path, 'symbolic-ref', 'HEAD', "refs/heads/$trackedBranch") | Out-Null
+        }
+        else {
+            Invoke-Git -Arguments @('clone', '--no-checkout', '--branch', $trackedBranch, $repoUrl, $path) | Out-Null
+            Set-CanonicalConfig -Path $path -TrackedBranch $trackedBranch
+            Invoke-Git -Arguments @('-C', $path, 'checkout', '--quiet', '--detach', "origin/$trackedBranch") | Out-Null
+            # No local branch: it would go stale; worktrees branch from origin/<branch>.
+            Invoke-Git -Arguments @('-C', $path, 'branch', '--quiet', '-D', $trackedBranch) | Out-Null
+        }
         $created = $true
     }
     finally {
@@ -240,8 +257,13 @@ function Add-CanonicalRepo {
         }
     }
 
-    $head = Invoke-Git -Arguments @('-C', $path, 'rev-parse', '--short', 'HEAD')
-    Write-Information "Created canonical clone $path -> origin/$trackedBranch ($head)" -InformationAction Continue
+    if ($remote.IsEmpty) {
+        Write-Information "Created canonical clone $path -> origin/$trackedBranch (empty repository)" -InformationAction Continue
+    }
+    else {
+        $head = Invoke-Git -Arguments @('-C', $path, 'rev-parse', '--short', 'HEAD')
+        Write-Information "Created canonical clone $path -> origin/$trackedBranch ($head)" -InformationAction Continue
+    }
 
     if ($SkipTask -or $null -ne (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)) {
         return
@@ -253,7 +275,7 @@ function Add-CanonicalRepo {
 function Save-RescueSnapshot {
     param(
         [Parameter(Mandatory)][string]$Path,
-        [Parameter(Mandatory)][string]$HeadSha,
+        [string]$HeadSha,
         [Parameter(Mandatory)][bool]$IsDirty
     )
 
@@ -277,7 +299,12 @@ function Save-RescueSnapshot {
             Remove-Item -LiteralPath $scratchIndex -Force -ErrorAction SilentlyContinue
         }
 
-        $snapshot = Invoke-Git -Arguments (@('-C', $Path) + $RescueIdentity + @('commit-tree', $tree, '-p', $HeadSha, '-m', 'git-canonical: uncommitted changes rescued before sync'))
+        $commitArgs = @('-C', $Path) + $RescueIdentity + @('commit-tree', $tree)
+        if (-not [string]::IsNullOrWhiteSpace($HeadSha)) {
+            $commitArgs += @('-p', $HeadSha)
+        }
+        $commitArgs += @('-m', 'git-canonical: uncommitted changes rescued before sync')
+        $snapshot = Invoke-Git -Arguments $commitArgs
     }
 
     $ref = "$RescueRefPrefix/$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')"
@@ -294,9 +321,38 @@ function Sync-CanonicalRepo {
     Invoke-Git -Arguments @('-C', $path, 'fetch', '--quiet', '--prune', 'origin') | Out-Null
     Invoke-Git -Arguments @('-C', $path, 'worktree', 'prune') | Out-Null
 
-    $targetSha = Invoke-Git -Arguments @('-C', $path, 'rev-parse', '--verify', "$targetRef^{commit}")
-    $headSha = Invoke-Git -Arguments @('-C', $path, 'rev-parse', '--verify', 'HEAD^{commit}')
+    $targetSha = "$(& git -C $path rev-parse --verify --quiet "$targetRef^{commit}" 2>$null)".Trim()
+    $hasTarget = $LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($targetSha)
+    $headSha = "$(& git -C $path rev-parse --verify --quiet 'HEAD^{commit}' 2>$null)".Trim()
+    $hasHead = $LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($headSha)
+
+    if (-not $hasTarget) {
+        if (-not $hasHead) {
+            Write-Information "$($Repo.Name): remote origin/$($Repo.Branch) has no commits yet" -InformationAction Continue
+            Invoke-Git -Arguments @('-C', $path, 'maintenance', 'run', '--auto', '--quiet') | Out-Null
+            return
+        }
+
+        Invoke-Git -Arguments @('-C', $path, 'rev-parse', '--verify', "$targetRef^{commit}") | Out-Null
+    }
+
     $isDirty = @(Invoke-Git -Arguments @('-C', $path, 'status', '--porcelain')).Count -gt 0
+    if (-not $hasHead) {
+        if (-not $isDirty) {
+            Invoke-Git -Arguments @('-C', $path, 'checkout', '--quiet', '--detach', $targetSha) | Out-Null
+            Write-Information "$($Repo.Name): advanced to origin/$($Repo.Branch) ($($targetSha.Substring(0, 9)))" -InformationAction Continue
+        }
+        else {
+            $rescueRef = Save-RescueSnapshot -Path $path -IsDirty $true
+            Invoke-Git -Arguments @('-C', $path, 'checkout', '--quiet', '--force', '--detach', $targetSha) | Out-Null
+            Invoke-Git -Arguments @('-C', $path, 'clean', '--quiet', '-d', '--force') | Out-Null
+            Write-Warning "$($Repo.Name): local changes in the canonical checkout saved to $rescueRef; reset to origin/$($Repo.Branch) ($($targetSha.Substring(0, 9)))"
+        }
+
+        Invoke-Git -Arguments @('-C', $path, 'maintenance', 'run', '--auto', '--quiet') | Out-Null
+        return
+    }
+
     & git -C $path symbolic-ref --quiet HEAD *> $null
     $isOnBranch = $LASTEXITCODE -eq 0
     & git -C $path merge-base --is-ancestor $headSha $targetSha
@@ -394,11 +450,18 @@ function Get-CanonicalRepoStatus {
         $worktrees = @(& git -C $path worktree list --porcelain 2>$null | Where-Object { $_ -like 'worktree *' }).Count - 1
         $rescued = @(& git -C $path for-each-ref --format='%(refname)' $RescueRefPrefix 2>$null).Count
 
+        $head = "$(& git -C $path rev-parse --short HEAD 2>$null)".Trim()
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($head)) {
+            $head = '-'
+        }
+        $behindRaw = "$(& git -C $path rev-list --count "HEAD..$targetRef" 2>$null)".Trim()
+        $behind = if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($behindRaw)) { [int]$behindRaw } else { '-' }
+
         [pscustomobject]@{
             Name      = $repo.Name
             Branch    = $repo.Branch
-            Head      = "$(& git -C $path rev-parse --short HEAD 2>$null)".Trim()
-            Behind    = [int]"$(& git -C $path rev-list --count "HEAD..$targetRef" 2>$null)".Trim()
+            Head      = $head
+            Behind    = $behind
             State     = if ($isDirty) { 'dirty' } else { 'clean' }
             Worktrees = $worktrees
             Rescued   = $rescued

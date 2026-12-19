@@ -141,7 +141,66 @@ try {
     & $scriptPath remove demo -Root $root
     Assert-That (-not (Test-Path -LiteralPath $canonical)) 'remove did not delete the canonical clone.'
 
-    Write-Information 'git-canonical.ps1 add, agent worktree flow, sync (clean, dirty, local commit), list, and remove passed.' -InformationAction Continue
+    # 8. Empty remote repository: add, list, sync while empty, then sync once initialized (clean and dirty).
+    $emptyUpstream = Join-Path $tempDir 'empty-upstream'
+    $emptyCanonical = Join-Path $root 'empty-demo'
+    New-Item -ItemType Directory -Path $emptyUpstream -Force | Out-Null
+    & git -C $emptyUpstream init --quiet -b main
+
+    & git canonical add $emptyUpstream empty-demo -Root $root -SkipTask
+    Assert-That ($LASTEXITCODE -eq 0) 'git canonical add failed on an empty remote.'
+    Assert-That ((& git -C $emptyCanonical config --get canonical.branch) -eq 'main') 'canonical.branch not set for empty remote.'
+    & git -C $emptyCanonical rev-parse --verify --quiet 'HEAD^{commit}' *> $null
+    Assert-That ($LASTEXITCODE -ne 0) 'Empty canonical clone unexpectedly has a HEAD commit.'
+
+    $emptyList = @(& $scriptPath list -Root $root)
+    Assert-That ($emptyList.Count -eq 1 -and $emptyList[0].Head -eq '-' -and $emptyList[0].Behind -eq '-' -and $emptyList[0].State -eq 'clean') "Unexpected list output for empty clone: $($emptyList[0] | ConvertTo-Json -Compress)"
+
+    & git canonical sync empty-demo -Root $root
+    Assert-That ($LASTEXITCODE -eq 0) 'sync failed while remote was still empty.'
+
+    # Dirty unborn clone rescues untracked file as a root commit when remote receives its first commit.
+    'draft' | Set-Content -LiteralPath (Join-Path $emptyCanonical 'draft.txt')
+    'first' | Set-Content -LiteralPath (Join-Path $emptyUpstream 'README.md')
+    & git -C $emptyUpstream add README.md
+    & git -C $emptyUpstream @identity commit --quiet -m 'first commit'
+    $firstSha = (& git -C $emptyUpstream rev-parse HEAD).Trim()
+
+    & $scriptPath sync empty-demo -Root $root 3> $null
+    Assert-That ((& git -C $emptyCanonical rev-parse HEAD).Trim() -eq $firstSha) 'Dirty unborn clone did not advance to first remote commit.'
+    & git -C $emptyCanonical symbolic-ref --quiet HEAD *> $null
+    Assert-That ($LASTEXITCODE -ne 0) 'Empty clone did not detach HEAD after first sync.'
+    Assert-That (-not (& git -C $emptyCanonical branch --list main)) 'Empty clone left a local main branch after first sync.'
+    Assert-That (@(& git -C $emptyCanonical status --porcelain).Count -eq 0) 'Empty clone was left dirty after rescue sync.'
+    $emptyRescued = @(& git -C $emptyCanonical for-each-ref --format='%(refname)' refs/canonical/rescued)
+    Assert-That ($emptyRescued.Count -eq 1) "Expected one rescue ref for dirty unborn clone, got $($emptyRescued.Count)."
+    Assert-That ((& git -C $emptyCanonical show "$($emptyRescued[0]):draft.txt").Trim() -eq 'draft') 'Unborn rescue ref lost untracked file.'
+
+    # Clean unborn clone advances without creating a rescue ref.
+    $emptyUpstream2 = Join-Path $tempDir 'empty-upstream-2'
+    $emptyCanonical2 = Join-Path $root 'empty-demo-2'
+    New-Item -ItemType Directory -Path $emptyUpstream2 -Force | Out-Null
+    & git -C $emptyUpstream2 init --quiet -b main
+    & git canonical add $emptyUpstream2 empty-demo-2 -Root $root -SkipTask
+    Assert-That ($LASTEXITCODE -eq 0) 'git canonical add failed on second empty remote.'
+    'init2' | Set-Content -LiteralPath (Join-Path $emptyUpstream2 'README.md')
+    & git -C $emptyUpstream2 add README.md
+    & git -C $emptyUpstream2 @identity commit --quiet -m 'init2'
+    $firstSha2 = (& git -C $emptyUpstream2 rev-parse HEAD).Trim()
+    & git canonical sync empty-demo-2 -Root $root
+    Assert-That ($LASTEXITCODE -eq 0) 'Clean unborn sync failed.'
+    Assert-That ((& git -C $emptyCanonical2 rev-parse HEAD).Trim() -eq $firstSha2) 'Clean unborn clone did not advance to first commit.'
+    Assert-That (@(& git -C $emptyCanonical2 for-each-ref refs/canonical/rescued).Count -eq 0) 'Clean unborn sync created a rescue ref.'
+
+    # Non-empty remote with a nonexistent explicit branch still fails.
+    $badBranchFailed = $false
+    try { & $scriptPath add $emptyUpstream bad-branch -Branch nonexistent -Root $root -SkipTask } catch { $badBranchFailed = $true }
+    Assert-That $badBranchFailed 'add succeeded for a nonexistent branch on a non-empty remote.'
+
+    & $scriptPath remove empty-demo -Root $root
+    & $scriptPath remove empty-demo-2 -Root $root
+
+    Write-Information 'git-canonical.ps1 add, agent worktree flow, sync (clean, dirty, local commit, empty remote), list, and remove passed.' -InformationAction Continue
 }
 finally {
     $env:HOME = $originalHome

@@ -107,24 +107,43 @@ resolve_repo_name() {
   printf '%s' "$resolved"
 }
 
-resolve_default_branch() {
+# Prints "<is_empty>\t<branch>" (is_empty is 1 when the remote has no branches).
+resolve_remote_target() {
   local repo_url=$1
   local explicit_branch=${2-}
 
-  if [ -n "$explicit_branch" ]; then
-    printf '%s' "$explicit_branch"
-    return 0
+  local symref_out="" symref_rc=0 is_empty=0
+  set +e
+  symref_out=$(git ls-remote --symref -- "$repo_url" HEAD 2>/dev/null)
+  symref_rc=$?
+  set -e
+
+  if [ "$symref_rc" -eq 0 ] && [ -z "$symref_out" ]; then
+    local heads_out="" heads_rc=0
+    set +e
+    heads_out=$(git ls-remote --heads -- "$repo_url" 2>/dev/null)
+    heads_rc=$?
+    set -e
+    if [ "$heads_rc" -eq 0 ] && [ -z "$heads_out" ]; then
+      is_empty=1
+    fi
   fi
 
-  local line
-  while IFS= read -r line; do
-    if [[ "$line" =~ ^ref:[[:space:]]+refs/heads/([^[:space:]]+)[[:space:]]+HEAD$ ]]; then
-      printf '%s' "${BASH_REMATCH[1]}"
-      return 0
+  local branch=$explicit_branch
+  if [ -z "$branch" ]; then
+    branch=main
+    if [ "$symref_rc" -eq 0 ]; then
+      local line
+      while IFS= read -r line; do
+        if [[ "$line" =~ ^ref:[[:space:]]+refs/heads/([^[:space:]]+)[[:space:]]+HEAD$ ]]; then
+          branch=${BASH_REMATCH[1]}
+          break
+        fi
+      done <<<"$symref_out"
     fi
-  done < <(git ls-remote --symref -- "$repo_url" HEAD 2>/dev/null || true)
+  fi
 
-  printf 'main'
+  printf '%s\t%s' "$is_empty" "$branch"
 }
 
 # Serializes this tool's own add/sync/remove; agents' git commands never take it.
@@ -249,10 +268,11 @@ add_canonical_repo() {
     exit 2
   fi
 
-  local repo_url repo_name tracked_branch path
+  local repo_url repo_name remote_info is_empty tracked_branch path
   repo_url=$(resolve_repo_url "$TARGET")
   repo_name=$(resolve_repo_name "$repo_url" "$NAME")
-  tracked_branch=$(resolve_default_branch "$repo_url" "$BRANCH")
+  remote_info=$(resolve_remote_target "$repo_url" "$BRANCH")
+  IFS=$'\t' read -r is_empty tracked_branch <<<"$remote_info"
   path="$ROOT/$repo_name"
 
   acquire_lock
@@ -261,14 +281,21 @@ add_canonical_repo() {
   fi
 
   CLEANUP_REMOVE_PATH=$path
-  git clone --quiet --no-checkout --branch "$tracked_branch" -- "$repo_url" "$path"
-  set_canonical_config "$path" "$tracked_branch"
-  git -C "$path" checkout --quiet --detach "origin/$tracked_branch"
-  # No local branch: it would go stale; worktrees branch from origin/<branch>.
-  git -C "$path" branch --quiet -D "$tracked_branch"
-  CLEANUP_REMOVE_PATH=""
-
-  info "Created canonical clone $path -> origin/$tracked_branch ($(git -C "$path" rev-parse --short HEAD))"
+  if [ "$is_empty" -eq 1 ]; then
+    git clone --quiet --no-checkout -- "$repo_url" "$path"
+    set_canonical_config "$path" "$tracked_branch"
+    git -C "$path" symbolic-ref HEAD "refs/heads/$tracked_branch"
+    CLEANUP_REMOVE_PATH=""
+    info "Created canonical clone $path -> origin/$tracked_branch (empty repository)"
+  else
+    git clone --quiet --no-checkout --branch "$tracked_branch" -- "$repo_url" "$path"
+    set_canonical_config "$path" "$tracked_branch"
+    git -C "$path" checkout --quiet --detach "origin/$tracked_branch"
+    # No local branch: it would go stale; worktrees branch from origin/<branch>.
+    git -C "$path" branch --quiet -D "$tracked_branch"
+    CLEANUP_REMOVE_PATH=""
+    info "Created canonical clone $path -> origin/$tracked_branch ($(git -C "$path" rev-parse --short HEAD))"
+  fi
 
   if [ "$SKIP_TASK" -eq 1 ]; then
     return 0
@@ -298,7 +325,11 @@ save_rescue_snapshot() {
     tree=$(GIT_INDEX_FILE=$SCRATCH_INDEX git -C "$path" write-tree)
     rm -f -- "$SCRATCH_INDEX"
     SCRATCH_INDEX=""
-    snapshot=$(git -C "$path" "${RESCUE_IDENTITY[@]}" commit-tree "$tree" -p "$head_sha" -m 'git-canonical: uncommitted changes rescued before sync')
+    local parent_args=()
+    if [ -n "$head_sha" ]; then
+      parent_args=(-p "$head_sha")
+    fi
+    snapshot=$(git -C "$path" "${RESCUE_IDENTITY[@]}" commit-tree "$tree" "${parent_args[@]}" -m 'git-canonical: uncommitted changes rescued before sync')
   fi
 
   local ref
@@ -316,10 +347,36 @@ sync_canonical_repo() {
   git -C "$path" fetch --quiet --prune origin
   git -C "$path" worktree prune
 
-  local target_sha head_sha is_dirty=0 is_on_branch=0 has_local_commits=0
-  target_sha=$(git -C "$path" rev-parse --verify "refs/remotes/origin/$branch^{commit}")
-  head_sha=$(git -C "$path" rev-parse --verify 'HEAD^{commit}')
+  local target_sha="" head_sha="" is_dirty=0 is_on_branch=0 has_local_commits=0
+  target_sha=$(git -C "$path" rev-parse --verify --quiet "refs/remotes/origin/$branch^{commit}" 2>/dev/null || true)
+  head_sha=$(git -C "$path" rev-parse --verify --quiet 'HEAD^{commit}' 2>/dev/null || true)
+
+  if [ -z "$target_sha" ]; then
+    if [ -z "$head_sha" ]; then
+      info "$name: remote origin/$branch has no commits yet"
+      git -C "$path" maintenance run --auto --quiet
+      return 0
+    fi
+    git -C "$path" rev-parse --verify "refs/remotes/origin/$branch^{commit}" >/dev/null
+  fi
+
   [ -z "$(git -C "$path" status --porcelain)" ] || is_dirty=1
+
+  if [ -z "$head_sha" ]; then
+    if [ "$is_dirty" -eq 0 ]; then
+      git -C "$path" checkout --quiet --detach "$target_sha"
+      info "$name: advanced to origin/$branch (${target_sha:0:9})"
+    else
+      local rescue_ref
+      rescue_ref=$(save_rescue_snapshot "$path" "" 1)
+      git -C "$path" checkout --quiet --force --detach "$target_sha"
+      git -C "$path" clean --quiet -d --force
+      warn "$name: local changes in the canonical checkout saved to $rescue_ref; reset to origin/$branch (${target_sha:0:9})"
+    fi
+    git -C "$path" maintenance run --auto --quiet
+    return 0
+  fi
+
   ! git -C "$path" symbolic-ref --quiet HEAD >/dev/null || is_on_branch=1
   git -C "$path" merge-base --is-ancestor "$head_sha" "$target_sha" || has_local_commits=1
 

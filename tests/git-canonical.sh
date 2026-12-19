@@ -114,4 +114,54 @@ git -C "$canonical" worktree remove --force "$agent_worktree"
 canonical_cmd remove demo --root "$root" >/dev/null
 [ ! -e "$canonical" ] || fail 'remove did not delete the canonical clone'
 
-printf 'git-canonical add, agent worktree flow, sync (clean, dirty, local commit, failure), list, and remove passed.\n'
+# 9. Empty remote repository: add, list, sync while empty, then sync once initialized (dirty and clean).
+empty_upstream="$tmp_dir/empty-upstream"
+empty_canonical="$root/empty-demo"
+mkdir -p "$empty_upstream"
+git -C "$empty_upstream" init --quiet -b main
+
+canonical_cmd add "$empty_upstream" empty-demo --root "$root" --skip-task >/dev/null
+[ "$(git -C "$empty_canonical" config --get canonical.branch)" = main ] || fail 'canonical.branch not set for empty remote'
+! git -C "$empty_canonical" rev-parse --verify --quiet 'HEAD^{commit}' >/dev/null 2>&1 || fail 'empty clone unexpectedly has a HEAD commit'
+
+empty_listed=$(canonical_cmd list --root "$root" | awk 'NR == 2 { print $1, $2, $3, $4, $5 }')
+[ "$empty_listed" = 'empty-demo main - - clean' ] || fail "unexpected list output for empty clone: $empty_listed"
+
+canonical_cmd sync empty-demo --root "$root" >/dev/null
+
+printf 'draft\n' >"$empty_canonical/draft.txt"
+printf 'first\n' >"$empty_upstream/README.md"
+git -C "$empty_upstream" add README.md
+git -C "$empty_upstream" "${identity[@]}" commit --quiet -m 'first commit'
+first_sha=$(git -C "$empty_upstream" rev-parse HEAD)
+
+canonical_cmd sync empty-demo --root "$root" >/dev/null 2>&1
+[ "$(git -C "$empty_canonical" rev-parse HEAD)" = "$first_sha" ] || fail 'dirty unborn clone did not advance to first remote commit'
+! git -C "$empty_canonical" symbolic-ref --quiet HEAD >/dev/null || fail 'empty clone did not detach HEAD after first sync'
+[ -z "$(git -C "$empty_canonical" branch --list main)" ] || fail 'empty clone left a local main branch after first sync'
+[ -z "$(git -C "$empty_canonical" status --porcelain)" ] || fail 'empty clone was left dirty after rescue sync'
+empty_rescued=$(git -C "$empty_canonical" for-each-ref --format='%(refname)' refs/canonical/rescued)
+[ "$(printf '%s\n' "$empty_rescued" | wc -l)" -eq 1 ] || fail "expected one rescue ref for dirty unborn clone, got: $empty_rescued"
+[ "$(git -C "$empty_canonical" show "$empty_rescued:draft.txt")" = draft ] || fail 'unborn rescue ref lost untracked file'
+
+empty_upstream2="$tmp_dir/empty-upstream-2"
+empty_canonical2="$root/empty-demo-2"
+mkdir -p "$empty_upstream2"
+git -C "$empty_upstream2" init --quiet -b main
+canonical_cmd add "$empty_upstream2" empty-demo-2 --root "$root" --skip-task >/dev/null
+printf 'init2\n' >"$empty_upstream2/README.md"
+git -C "$empty_upstream2" add README.md
+git -C "$empty_upstream2" "${identity[@]}" commit --quiet -m init2
+first_sha2=$(git -C "$empty_upstream2" rev-parse HEAD)
+canonical_cmd sync empty-demo-2 --root "$root" >/dev/null
+[ "$(git -C "$empty_canonical2" rev-parse HEAD)" = "$first_sha2" ] || fail 'clean unborn clone did not advance to first commit'
+[ -z "$(git -C "$empty_canonical2" for-each-ref refs/canonical/rescued)" ] || fail 'clean unborn sync created a rescue ref'
+
+if canonical_cmd add "$empty_upstream" bad-branch --branch nonexistent --root "$root" --skip-task >/dev/null 2>&1; then
+  fail 'add succeeded for a nonexistent branch on a non-empty remote'
+fi
+
+canonical_cmd remove empty-demo --root "$root" >/dev/null
+canonical_cmd remove empty-demo-2 --root "$root" >/dev/null
+
+printf 'git-canonical add, agent worktree flow, sync (clean, dirty, local commit, failure, empty remote), list, and remove passed.\n'
