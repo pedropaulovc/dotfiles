@@ -120,14 +120,14 @@ omp usage --json | jq '
 
 - Match subagent to task complexity and cost:
 
-| Model            | Effort | Artificial Analysis Intelligence Index v5.0 | Cost per Task | Time per Task (s) | Rule of thumb |
+| Model            | Effort | Artificial Analysis Intelligence Index v5.1 | Cost per Task | Time per Task (s) | Rule of thumb |
 |------------------|--------|---------------------------------------------|---------------|------------------|---------------|
-| Claude Haiku 5.5 | XHigh    | 35 | 0.25 | 576 | Scout, job monitor, summarizer, well defined feature <1000 Loc |
+| Claude Haiku 5.5 | XHigh    | 31 | 1.33 | 679.08 | Scout, job monitor, summarizer, well defined feature <1000 Loc |
 | Claude Opus 5.6  | Medium | 59 | 1.58 | n/a | Workhorse for feature work, code reviewer |
 | Claude Opus 5.6  | High   | 61 | 2.12 | n/a | Workhorse for larger complexity feature work, integrator, 3D vision tasks |
 | Claude Opus 5.6  | XHigh  | 62 | 3.35 | n/a | Alternative when Fable medium/high not available |
-| Claude Fable 5.2 | Medium | 56 | 3.80 | 486.00 | Work coordinator, step-up if Opus high not effective |
-| Claude Fable 5.2 | XHigh  | 62 | 14.83 | 1566.00 | Plan, advisor, last resort for toughest fixes |
+| Claude Fable 5.2 | Medium | 54 | 4.61 | 508.77 | Work coordinator, step-up if Opus high not effective |
+| Claude Fable 5.2 | XHigh  | 59 | 18.26 | 1808.49 | Plan, advisor, last resort for toughest fixes |
 
 ## Engineering wisdom
 
