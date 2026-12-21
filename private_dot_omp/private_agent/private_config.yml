@@ -16,6 +16,11 @@ statusLine:
 display:
   showTokenUsage: false
   cacheMissMarker: true
+  usage:
+    items:
+      - turn.time
+      - turn.tokens
+      - turn.cost
 proseOnlyThinking: false
 advisor:
   enabled: false
@@ -92,3 +97,6 @@ update:
   auto: true
 claudeResets:
   autoRedeemWeekly: "yes"
+spotlight:
+  experiment:
+    enabled: true
