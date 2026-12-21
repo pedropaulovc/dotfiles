@@ -1,6 +1,6 @@
 ---
 name: opus-high
-description: Opus 5.5 at high effort
+description: Opus 5.6 at high effort
 model: opus
 effort: high
 ---

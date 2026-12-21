@@ -123,9 +123,9 @@ omp usage --json | jq '
 | Model            | Effort | Artificial Analysis Intelligence Index v5.0 | Cost per Task | Time per Task (s) | Rule of thumb |
 |------------------|--------|---------------------------------------------|---------------|------------------|---------------|
 | Claude Haiku 5.5 | XHigh    | 35 | 0.25 | 576 | Scout, job monitor, summarizer, well defined feature <1000 Loc |
-| Claude Opus 5.5  | Medium | 48 | 2.45 | 341.43 | Workhorse for feature work, code reviewer |
-| Claude Opus 5.5  | High   | 52 | 3.46 | 465.77 | Workhorse for larger complexity feature work, integrator, 3D vision tasks |
-| Claude Opus 5.5  | XHigh  | 57 | 6.05 | 787.27 | Alternative when Fable medium/high not available |
+| Claude Opus 5.6  | Medium | 59 | 1.58 | n/a | Workhorse for feature work, code reviewer |
+| Claude Opus 5.6  | High   | 61 | 2.12 | n/a | Workhorse for larger complexity feature work, integrator, 3D vision tasks |
+| Claude Opus 5.6  | XHigh  | 62 | 3.35 | n/a | Alternative when Fable medium/high not available |
 | Claude Fable 5.2 | Medium | 56 | 3.80 | 486.00 | Work coordinator, step-up if Opus high not effective |
 | Claude Fable 5.2 | XHigh  | 62 | 14.83 | 1566.00 | Plan, advisor, last resort for toughest fixes |
 

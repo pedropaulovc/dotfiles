@@ -171,7 +171,7 @@ $MyInvocation.MyCommand.Path | Add-Content -LiteralPath $env:PYO_TEST_CALL_LOG
     Clear-Content -LiteralPath $ompCallLog
     yoh --probe
     $calls = @(Get-Content -LiteralPath $ompCallLog)
-    if ($calls.Count -ne 1 -or $calls[0] -ne "--auto-approve --model anthropic/claude-haiku-5-5 --thinking xhigh --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-5:medium --plan anthropic/claude-fable-5-2:xhigh --probe") {
+    if ($calls.Count -ne 1 -or $calls[0] -ne "--auto-approve --model anthropic/claude-haiku-5-5 --thinking xhigh --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-6:medium --plan anthropic/claude-fable-5-2:xhigh --probe") {
         throw "yoh did not use Claude Haiku 5.5 for its primary and smol model."
     }
     Clear-Content -LiteralPath $ompCallLog
@@ -183,7 +183,7 @@ $MyInvocation.MyCommand.Path | Add-Content -LiteralPath $env:PYO_TEST_CALL_LOG
         Clear-Content -LiteralPath $dogfoodCallLog
         pyoh update --probe
         $dogfoodCalls = @(Get-Content -LiteralPath $dogfoodCallLog)
-        if ($dogfoodCalls.Count -ne 2 -or $dogfoodCalls[0] -ne "--auto-approve --model anthropic/claude-haiku-5-5 --thinking xhigh --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-5:medium --plan anthropic/claude-fable-5-2:xhigh update --probe") {
+        if ($dogfoodCalls.Count -ne 2 -or $dogfoodCalls[0] -ne "--auto-approve --model anthropic/claude-haiku-5-5 --thinking xhigh --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-6:medium --plan anthropic/claude-fable-5-2:xhigh update --probe") {
             throw "pyoh did not use Claude Haiku 5.5 for its primary and smol model."
         }
         if ((Resolve-Path $dogfoodCalls[1]).Path -ne (Resolve-Path $dogfoodScript).Path) {
