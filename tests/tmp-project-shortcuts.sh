@@ -245,10 +245,10 @@ yahc --probe
 expected_agy_calls='--dangerously-skip-permissions --model gemini-4-neon --probe
 --dangerously-skip-permissions --model gemini-4-neon --probe
 --dangerously-skip-permissions --model gemini-4-carbon --probe
---dangerously-skip-permissions --model gemini-4-hydrogen --probe
+--dangerously-skip-permissions --model gemini-helium --probe
 --dangerously-skip-permissions --model gemini-4-neon --continue --probe
 --dangerously-skip-permissions --model gemini-4-carbon --continue --probe
---dangerously-skip-permissions --model gemini-4-hydrogen --continue --probe'
+--dangerously-skip-permissions --model gemini-helium --continue --probe'
 [ "$(cat "$AGY_CALL_LOG")" = "$expected_agy_calls" ]
 
 agy() {
@@ -262,7 +262,7 @@ yaht myproj --probe
 expected_agy_temp_calls="$HOME/src/tmp-myproj --dangerously-skip-permissions --model gemini-4-neon --probe
 $HOME/src/tmp-myproj --dangerously-skip-permissions --model gemini-4-neon --probe
 $HOME/src/tmp-myproj --dangerously-skip-permissions --model gemini-4-carbon --probe
-$HOME/src/tmp-myproj --dangerously-skip-permissions --model gemini-4-hydrogen --probe"
+$HOME/src/tmp-myproj --dangerously-skip-permissions --model gemini-helium --probe"
 [ "$(cat "$AGY_CALL_LOG")" = "$expected_agy_temp_calls" ]
 
 yc() {

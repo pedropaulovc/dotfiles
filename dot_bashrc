@@ -189,11 +189,11 @@ yct() {
   tmux attach-session -t "$session"
 }
 alias yg="gemini --yolo"
-# Antigravity CLI (agy): ya and yan default to Gemini 4 Neon; yac is Carbon; yah is Hydrogen.
+# Antigravity CLI (agy): ya and yan default to Gemini 4 Neon; yac is Carbon; yah is Helium.
 ya() { agy --dangerously-skip-permissions --model gemini-4-neon "$@"; }
 yan() { ya "$@"; }
 yac() { agy --dangerously-skip-permissions --model gemini-4-carbon "$@"; }
-yah() { agy --dangerously-skip-permissions --model gemini-4-hydrogen "$@"; }
+yah() { agy --dangerously-skip-permissions --model gemini-helium "$@"; }
 # Continue the latest Antigravity conversation for this workspace. There is no
 # bare-ya continue: ya + c is yac, which is Carbon.
 yanc() { yan --continue "$@"; }

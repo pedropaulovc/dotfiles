@@ -45,10 +45,10 @@ try {
         "--dangerously-skip-permissions --model gemini-4-neon --probe"
         "--dangerously-skip-permissions --model gemini-4-neon --probe"
         "--dangerously-skip-permissions --model gemini-4-carbon --probe"
-        "--dangerously-skip-permissions --model gemini-4-hydrogen --probe"
+        "--dangerously-skip-permissions --model gemini-helium --probe"
         "--dangerously-skip-permissions --model gemini-4-neon --continue --probe"
         "--dangerously-skip-permissions --model gemini-4-carbon --continue --probe"
-        "--dangerously-skip-permissions --model gemini-4-hydrogen --continue --probe"
+        "--dangerously-skip-permissions --model gemini-helium --continue --probe"
     ) -join "`n"
     if (((Get-Content -LiteralPath $agyCallLog) -join "`n") -ne $expectedAgyCalls) {
         throw "ya shortcuts did not run agy with the expected model and permission flags."
@@ -67,7 +67,7 @@ try {
         "$tempProjectPath --dangerously-skip-permissions --model gemini-4-neon --probe"
         "$tempProjectPath --dangerously-skip-permissions --model gemini-4-neon --probe"
         "$tempProjectPath --dangerously-skip-permissions --model gemini-4-carbon --probe"
-        "$tempProjectPath --dangerously-skip-permissions --model gemini-4-hydrogen --probe"
+        "$tempProjectPath --dangerously-skip-permissions --model gemini-helium --probe"
     ) -join "`n"
     if (((Get-Content -LiteralPath $agyCallLog) -join "`n") -ne $expectedTempAgyCalls) {
         throw "ya temporary shortcuts did not run agy in the temporary project with the expected arguments."
