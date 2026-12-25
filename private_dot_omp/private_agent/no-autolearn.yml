@@ -1,0 +1,10 @@
+# Overlay passed by pyo-t: no auto-learn capture, and no loading of learned skills.
+autolearn:
+  enabled: false
+# Replaces the list in config.yml, so its entries are repeated here.
+disabledProviders:
+  - claude
+  - codex
+  - opencode
+  - github
+  - omp-managed

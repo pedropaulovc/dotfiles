@@ -265,6 +265,13 @@ $HOME/src/tmp-myproj --dangerously-skip-permissions --model gemini-4-carbon --pr
 $HOME/src/tmp-myproj --dangerously-skip-permissions --model gemini-helium --probe"
 [ "$(cat "$AGY_CALL_LOG")" = "$expected_agy_temp_calls" ]
 
+PYO_BINARY="$TMP_PYO_BINARY"
+: >"$OMP_CALL_LOG"
+pyo-t myproj
+pyo-t myproj --probe
+[ "$(cat "$OMP_CALL_LOG")" = "--auto-approve --config $HOME/.omp/agent/no-autolearn.yml
+--auto-approve --config $HOME/.omp/agent/no-autolearn.yml --probe" ]
+
 yc() {
     printf '%s\n' "$PWD" >"$CALL_LOG"
     printf '%s\n' "$*" >>"$CALL_LOG"

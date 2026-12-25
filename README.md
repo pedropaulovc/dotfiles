@@ -195,6 +195,10 @@ once and installs each plugin from `plugins/<name>`, skipping `agy.exclude`.
 and Opus (`yoo`/`pyoo`) shortcuts use the same direct Haiku model as their
 xhigh-effort scout (`anthropic/claude-haiku-5-5:xhigh`) in Bash and PowerShell.
 
+`pyo-t` runs with the `~/.omp/agent/no-autolearn.yml` overlay: auto-learn is
+off and previously learned skills are not loaded. The overlay replaces
+`disabledProviders` from `config.yml`, so keep both lists in step.
+
 `ya` and `yan` run Antigravity's `agy` with `--dangerously-skip-permissions` on Gemini 4 Neon (`gemini-4-neon`); `yac` uses Gemini 4 Carbon (`gemini-4-carbon`) and `yah` uses Gemini Helium (`gemini-helium`). `yanc`, `yacc`, and `yahc` add `--continue` to resume the latest conversation for the workspace; `ya` has no `*c` form because `yac` is Carbon. `ya-t`, `yant`, `yact`, and `yaht` take a project name first and run the same models in a temporary project under `~/src/tmp-<name>` (`C:\src\tmp-<name>` in PowerShell).
 
 `git canonical add|sync|list|remove` manages canonical clones: ordinary writable clones with HEAD detached at `origin/<branch>` and no local branch. Agents start sessions there and branch off with linked worktrees (omp `/wt` and task isolation, `claude --worktree`, or plain `git worktree add ../.wt/<name>-<topic> -b <branch> origin/main`). A periodic sync fetches every 10 minutes, prunes stale worktrees, runs git maintenance, and moves the checkout to the new `origin/<branch>`. Local edits or commits in a canonical checkout are saved to `refs/canonical/rescued/<timestamp>` before the reset; ignored files (venvs, caches, `.env`) are kept. Each clone sets `core.filesRefLockTimeout`/`core.packedRefsTimeout` so concurrent fetches and pushes from many worktrees wait for ref locks instead of failing, and `maintenance.auto=false` so agent commands never start background gc. `git canonical remove` refuses while linked worktrees still keep their git data in the clone.

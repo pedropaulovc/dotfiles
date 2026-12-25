@@ -189,6 +189,20 @@ $MyInvocation.MyCommand.Path | Add-Content -LiteralPath $env:PYO_TEST_CALL_LOG
         if ((Resolve-Path $dogfoodCalls[1]).Path -ne (Resolve-Path $dogfoodScript).Path) {
             throw "pyoh update invoked a temporary copy instead of the installed dogfood binary."
         }
+
+        $overlayPath = Join-Path $HOME '.omp/agent/no-autolearn.yml'
+        function pyo { Set-Content -LiteralPath $dogfoodCallLog -Value ("{0}:{1}" -f $args.Count, ($args -join " ")) }
+        Remove-Item Alias:pyo -Force
+        pyo-t myproj
+        if ((Get-Content -LiteralPath $dogfoodCallLog) -ne "2:--config $overlayPath") {
+            throw "pyo-t without extra arguments did not pass only the no-autolearn overlay."
+        }
+        pyo-t myproj --probe "two words"
+        if ((Get-Content -LiteralPath $dogfoodCallLog) -ne "4:--config $overlayPath --probe two words") {
+            throw "pyo-t did not pass the no-autolearn overlay before the user's arguments."
+        }
+        Remove-Item Function:pyo
+        Set-Alias -Scope Global -Name pyo -Value Invoke-PinnedYoloOmp
     }
     finally {
         $pyoBinary = $oldPyoBinary

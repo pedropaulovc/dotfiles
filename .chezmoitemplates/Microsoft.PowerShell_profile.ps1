@@ -324,7 +324,11 @@ function global:Invoke-YoloAgyNeonTemporary { Invoke-TemporaryProject 'yan' @arg
 function global:Invoke-YoloAgyCarbonTemporary { Invoke-TemporaryProject 'yac' @args }
 function global:Invoke-YoloAgyHeliumTemporary { Invoke-TemporaryProject 'yah' @args }
 
-function global:Invoke-PinnedYoloOmpTemporary { Invoke-TemporaryProject 'pyo' @args }
+function global:Invoke-PinnedYoloOmpTemporary {
+    $name = $args | Select-Object -First 1
+    $remaining = @($args | Select-Object -Skip 1)
+    Invoke-TemporaryProject 'pyo' $name --config (Join-Path $HOME '.omp/agent/no-autolearn.yml') @remaining
+}
 function global:Invoke-PinnedYoloOmpFableTemporary { Invoke-TemporaryProject 'pyof' @args }
 function global:Invoke-PinnedYoloOmpHaikuTemporary { Invoke-TemporaryProject 'pyoh' @args }
 function global:Invoke-PinnedYoloOmpOpusTemporary { Invoke-TemporaryProject 'pyoo' @args }

@@ -356,7 +356,7 @@ yoft() { __tmp_project "${1-}" yof "${@:2}"; }
 yoht() { __tmp_project "${1-}" yoh "${@:2}"; }
 yoot() { __tmp_project "${1-}" yoo "${@:2}"; }
 
-pyo-t() { __tmp_project "${1-}" pyo "${@:2}"; }
+pyo-t() { __tmp_project "${1-}" pyo --config "$HOME/.omp/agent/no-autolearn.yml" "${@:2}"; }
 pyoft() { __tmp_project "${1-}" pyof "${@:2}"; }
 pyoht() { __tmp_project "${1-}" pyoh "${@:2}"; }
 pyoot() { __tmp_project "${1-}" pyoo "${@:2}"; }
