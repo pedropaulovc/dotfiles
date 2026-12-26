@@ -82,6 +82,18 @@ PYO_BINARY="$TMP_PYO_BINARY"
 : >"$OMP_CALL_LOG"
 pyoh --probe
 [ "$(cat "$OMP_CALL_LOG")" = '--auto-approve --model anthropic/claude-haiku-5-5 --thinking xhigh --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-6:medium --plan anthropic/claude-fable-5-2:xhigh --probe' ]
+: >"$OMP_CALL_LOG"
+yos --probe
+[ "$(cat "$OMP_CALL_LOG")" = '--auto-approve --model openai-codex/gpt-6.2-sol:medium --thinking medium --smol openai-codex/gpt-6.1-terra:medium --slow openai-codex/gpt-6.2-sol:medium --plan openai-codex/gpt-6.3-astra:high --probe' ]
+: >"$OMP_CALL_LOG"
+pyos --probe
+[ "$(cat "$OMP_CALL_LOG")" = '--auto-approve --model openai-codex/gpt-6.2-sol:medium --thinking medium --smol openai-codex/gpt-6.1-terra:medium --slow openai-codex/gpt-6.2-sol:medium --plan openai-codex/gpt-6.3-astra:high --probe' ]
+: >"$OMP_CALL_LOG"
+yot --probe
+[ "$(cat "$OMP_CALL_LOG")" = '--auto-approve --model openai-codex/gpt-6.1-terra:medium --thinking medium --smol openai-codex/gpt-6.1-terra:medium --slow openai-codex/gpt-6.2-sol:medium --plan openai-codex/gpt-6.3-astra:high --probe' ]
+: >"$OMP_CALL_LOG"
+pyot --probe
+[ "$(cat "$OMP_CALL_LOG")" = '--auto-approve --model openai-codex/gpt-6.1-terra:medium --thinking medium --smol openai-codex/gpt-6.1-terra:medium --slow openai-codex/gpt-6.2-sol:medium --plan openai-codex/gpt-6.3-astra:high --probe' ]
 PYU_CALL_LOG="$HOME/pyu-calls"
 export PYU_CALL_LOG
 cat >"$HOME/.bashrc" <<'BASHRC'
@@ -223,12 +235,28 @@ unset -f chezmoi
 for shortcut in \
     omp-plugin-upgrade agy-plugin-upgrade \
     yc-t ycft ycot ycst ygt \
+    yx yxs yxt yxl yxa yxc yxsc yxtc yxlc yxac yx-t yxst yxtt yxlt yxat \
     ya yan yac yah yanc yacc yahc ya-t yant yact yaht \
-    yo yof yoh yoo yoc yofc yohc yooc yo-t yoft yoht yoot \
-    pyo pyu pyof pyoh pyoo pyoc pyofc pyohc pyooc pyo-t pyoft pyoht pyoot; do
+    yo yof yoh yoo yos yot yol yoa yoc yofc yohc yooc yosc yotc yolc yoac yo-t yoft yoht yoot yost yott yolt yoat \
+    pyo pyu pyof pyoh pyoo pyos pyot pyol pyoa pyoc pyofc pyohc pyooc pyosc pyotc pyolc pyoac pyo-t pyoft pyoht pyoot pyost pyott pyolt pyoat; do
 
     type "$shortcut" >/dev/null
 done
+
+CODEX_CALL_LOG="$HOME/codex-calls"
+codex() {
+    printf '%s\n' "$*" >>"$CODEX_CALL_LOG"
+}
+: >"$CODEX_CALL_LOG"
+yxs --probe
+yxt --probe
+yxl --probe
+yxa --probe
+expected_codex_calls='--dangerously-bypass-approvals-and-sandbox --model gpt-6.2-sol -c model_reasoning_effort="high" --probe
+--dangerously-bypass-approvals-and-sandbox --model gpt-6.1-terra -c model_reasoning_effort="max" --probe
+--dangerously-bypass-approvals-and-sandbox --model gpt-6-luna -c model_reasoning_effort="max" --probe
+--dangerously-bypass-approvals-and-sandbox --model gpt-6.3-astra -c model_reasoning_effort="low" --probe'
+[ "$(cat "$CODEX_CALL_LOG")" = "$expected_codex_calls" ]
 
 AGY_CALL_LOG="$HOME/agy-calls"
 agy() {

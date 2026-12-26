@@ -195,6 +195,15 @@ once and installs each plugin from `plugins/<name>`, skipping `agy.exclude`.
 and Opus (`yoo`/`pyoo`) shortcuts use the same direct Haiku model as their
 xhigh-effort scout (`anthropic/claude-haiku-5-5:xhigh`) in Bash and PowerShell.
 
+The Codex-backed OMP shortcuts (`yos`, `yot`, `yol`, `yoa` and their pinned
+`pyo` variants) use Terra 6.1 medium (`--smol openai-codex/gpt-6.1-terra:medium`),
+Sol 6.2 medium (`--slow openai-codex/gpt-6.2-sol:medium`), and Astra 6.3 high
+(`--plan openai-codex/gpt-6.3-astra:high`) in Bash and PowerShell. `yot` and
+`pyot` select Terra 6.1 medium as their primary model; `yol`/`pyol` use Luna 6 max.
+The named OMP subagents are `codex-gpt-6-2-sol-medium`,
+`codex-gpt-6-1-terra-medium`, `codex-gpt-6-3-astra-high`,
+`codex-gpt-6-3-astra-low`, and `codex-gpt-6-luna-max`.
+
 `pyo-t` runs with the `~/.omp/agent/no-autolearn.yml` overlay: auto-learn is
 off and previously learned skills are not loaded. The overlay replaces
 `disabledProviders` from `config.yml`, so keep both lists in step.

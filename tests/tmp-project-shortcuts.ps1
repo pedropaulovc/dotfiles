@@ -21,9 +21,10 @@ try {
         "omp-plugin-upgrade",
         "agy-plugin-upgrade",
         "yct", "yc-t", "ycft", "ycot", "ycst",
+        "yx", "yxs", "yxt", "yxl", "yxa", "yxc", "yxsc", "yxtc", "yxlc", "yxac", "yx-t", "yxst", "yxtt", "yxlt", "yxat",
         "ya", "yan", "yac", "yah", "yanc", "yacc", "yahc", "ya-t", "yant", "yact", "yaht",
-        "yo", "yof", "yoh", "yoo", "yoc", "yofc", "yohc", "yooc", "yo-t", "yoft", "yoht", "yoot",
-        "pyo", "pyof", "pyoh", "pyoo", "pyoc", "pyofc", "pyohc", "pyooc", "pyo-t", "pyoft", "pyoht", "pyoot"
+        "yo", "yof", "yoh", "yoo", "yos", "yot", "yol", "yoa", "yoc", "yofc", "yohc", "yooc", "yosc", "yotc", "yolc", "yoac", "yo-t", "yoft", "yoht", "yoot", "yost", "yott", "yolt", "yoat",
+        "pyo", "pyof", "pyoh", "pyoo", "pyos", "pyot", "pyol", "pyoa", "pyoc", "pyofc", "pyohc", "pyooc", "pyosc", "pyotc", "pyolc", "pyoac", "pyo-t", "pyoft", "pyoht", "pyoot", "pyost", "pyott", "pyolt", "pyoat"
     ) | ForEach-Object {
         if (-not (Get-Command $_ -ErrorAction SilentlyContinue)) {
             throw "Temporary shortcut was not defined: $_"
@@ -173,6 +174,35 @@ $MyInvocation.MyCommand.Path | Add-Content -LiteralPath $env:PYO_TEST_CALL_LOG
     $calls = @(Get-Content -LiteralPath $ompCallLog)
     if ($calls.Count -ne 1 -or $calls[0] -ne "--auto-approve --model anthropic/claude-haiku-5-5 --thinking xhigh --smol anthropic/claude-haiku-5-5:xhigh --slow anthropic/claude-opus-5-6:medium --plan anthropic/claude-fable-5-2:xhigh --probe") {
         throw "yoh did not use Claude Haiku 5.5 for its primary and smol model."
+    }
+    $codexCallLog = Join-Path $tempDir "codex-call-log"
+    function codex {
+        Add-Content -LiteralPath $codexCallLog -Value ($args -join " ")
+    }
+    yxs --probe
+    yxt --probe
+    yxl --probe
+    yxa --probe
+    $expectedCodexCalls = @(
+        '--dangerously-bypass-approvals-and-sandbox --model gpt-6.2-sol -c model_reasoning_effort="high" --probe'
+        '--dangerously-bypass-approvals-and-sandbox --model gpt-6.1-terra -c model_reasoning_effort="max" --probe'
+        '--dangerously-bypass-approvals-and-sandbox --model gpt-6-luna -c model_reasoning_effort="max" --probe'
+        '--dangerously-bypass-approvals-and-sandbox --model gpt-6.3-astra -c model_reasoning_effort="low" --probe'
+    ) -join "`n"
+    if (((Get-Content -LiteralPath $codexCallLog) -join "`n") -ne $expectedCodexCalls) {
+        throw "yx shortcuts did not run codex with the expected latest model and effort flags."
+    }
+    Clear-Content -LiteralPath $ompCallLog
+    yos --probe
+    $calls = @(Get-Content -LiteralPath $ompCallLog)
+    if ($calls.Count -ne 1 -or $calls[0] -ne "--auto-approve --model openai-codex/gpt-6.2-sol:medium --thinking medium --smol openai-codex/gpt-6.1-terra:medium --slow openai-codex/gpt-6.2-sol:medium --plan openai-codex/gpt-6.3-astra:high --probe") {
+        throw "yos did not use the expected latest Codex models."
+    }
+    Clear-Content -LiteralPath $ompCallLog
+    yot --probe
+    $calls = @(Get-Content -LiteralPath $ompCallLog)
+    if ($calls.Count -ne 1 -or $calls[0] -ne "--auto-approve --model openai-codex/gpt-6.1-terra:medium --thinking medium --smol openai-codex/gpt-6.1-terra:medium --slow openai-codex/gpt-6.2-sol:medium --plan openai-codex/gpt-6.3-astra:high --probe") {
+        throw "yot did not use the expected latest Codex models."
     }
     Clear-Content -LiteralPath $ompCallLog
     $oldPyoBinary = $pyoBinary
