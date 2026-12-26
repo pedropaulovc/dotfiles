@@ -102,7 +102,7 @@ Email: pedro@vezza.com.br
 
 ## Cost optimization
 - Important: First privately list what you need next; then request every item that does not depend on another result in this response.
-- Advanced models like Fable are to be used but may run into quota issues, Fable in particular; oh-my-pi is configured to pick an account with quota. Check usage and reset times at via:
+- Advanced models like Fable and Astra are to be used but may run into quota issues, Fable in particular; oh-my-pi is configured to pick an account with quota. Check usage and reset times at via:
 
 ```sh
 omp usage --json | jq '
@@ -122,6 +122,11 @@ omp usage --json | jq '
 
 | Model            | Effort | Artificial Analysis Intelligence Index v5.1 | Cost per Task | Time per Task (s) | Rule of thumb |
 |------------------|--------|---------------------------------------------|---------------|------------------|---------------|
+| GPT-6 Luna       | Max    | 24 | 0.27 | 666.00 | Cheapest high-volume / focused repeatable tasks |
+| GPT-6.1 Terra    | Medium | 34 | 0.20 | 228.00 | Scout, summarizer, well-defined tasks and bug fixes, ~1000-LoC feature, default if unsure |
+| GPT-6.2 Sol      | Medium | 48 | 0.47 | 270.00 | Workhorse for feature work, code reviewer |
+| GPT-6.3 Astra    | Low    | 39 | 0.41 | 84.00 | Fast coordinator, step-up if Sol medium not effective |
+| GPT-6.3 Astra    | High   | 58 | 2.39 | 348.00 | Workhorse for larger complexity feature work, integrator; plan, advisor, toughest fixes |
 | Claude Haiku 5.5 | XHigh    | 31 | 1.33 | 679.08 | Scout, job monitor, summarizer, well defined feature <1000 Loc |
 | Claude Opus 5.6  | Medium | 59 | 1.58 | n/a | Workhorse for feature work, code reviewer |
 | Claude Opus 5.6  | High   | 61 | 2.12 | n/a | Workhorse for larger complexity feature work, integrator, 3D vision tasks |
